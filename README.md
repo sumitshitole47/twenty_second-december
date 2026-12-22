@@ -1,6 +1,6 @@
 # ClassRescue // AI-Powered College Timetable Disruption Resolver
 
-> **Live Deployment URL:** `<!-- REPLACE WITH RAILWAY URL -->`
+> **Live Deployment URL:** `https://twentysecond-december-production.up.railway.app/`
 
 ![Next.js 16.5.3 Standalone](https://img.shields.io/badge/Next.js-16.5.3%20Standalone-111111?style=flat-square)
 ![gemini-3.5-flash-lite + Local Fallback](https://img.shields.io/badge/Parser-gemini--3.5--flash--lite%20%2B%20Local%20Fallback-FF4F00?style=flat-square)
