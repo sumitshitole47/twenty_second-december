@@ -25,6 +25,7 @@ interface CommandBarProps {
   dispatchMode?: DispatchMode;
   onDispatchModeChange?: (mode: DispatchMode) => void;
   isLoading: boolean;
+  disabled?: boolean;
   clarificationQuestion: string | null;
   clarificationAttempt?: number;
   onDismissClarification: () => void;
@@ -50,6 +51,7 @@ export function CommandBar({
   dispatchMode = "live",
   onDispatchModeChange,
   isLoading,
+  disabled = false,
   clarificationQuestion,
   clarificationAttempt = 0,
   onDismissClarification,
@@ -59,9 +61,11 @@ export function CommandBar({
   onDismissInfo,
 }: CommandBarProps) {
   const isPreviewMode = dispatchMode === "preview";
+  const controlsDisabled = isLoading || disabled;
+
   function handleFormSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (isLoading || inputValue.trim().length === 0) return;
+    if (controlsDisabled || inputValue.trim().length === 0) return;
     onSubmit();
   }
 
@@ -93,9 +97,13 @@ export function CommandBar({
           type="text"
           value={inputValue}
           onChange={(event) => onInputChange(event.target.value)}
-          disabled={isLoading}
+          disabled={controlsDisabled}
           maxLength={500}
-          placeholder="Describe what went wrong — e.g. Patil sir won't be there post 11"
+          placeholder={
+            disabled
+              ? "Time Machine active (read-only) — click Return to Live to dispatch"
+              : "Describe what went wrong — e.g. Patil sir won't be there post 11"
+          }
           className="min-w-0 flex-1 border-2 border-[#111111] bg-[#FFFDF8] px-3.5 py-3 font-mono text-sm text-[#111111] placeholder:text-[#111111]/45 focus:bg-[#FFFDF8] focus:outline-none focus:ring-2 focus:ring-[#FF4F00] focus:ring-offset-0 disabled:opacity-60"
         />
 
@@ -108,7 +116,7 @@ export function CommandBar({
             >
               <button
                 type="button"
-                disabled={isLoading}
+                disabled={controlsDisabled}
                 aria-pressed={!isPreviewMode}
                 onClick={() => onDispatchModeChange("live")}
                 className={[
@@ -123,7 +131,7 @@ export function CommandBar({
               </button>
               <button
                 type="button"
-                disabled={isLoading}
+                disabled={controlsDisabled}
                 aria-pressed={isPreviewMode}
                 onClick={() => onDispatchModeChange("preview")}
                 className={[
@@ -141,7 +149,7 @@ export function CommandBar({
 
           <button
             type="submit"
-            disabled={isLoading || inputValue.trim().length === 0}
+            disabled={controlsDisabled || inputValue.trim().length === 0}
             className={[
               "brutal-btn inline-flex flex-1 shrink-0 items-center justify-center gap-2 px-5 py-3 font-mono text-xs font-bold uppercase tracking-wider text-[#FFFDF8] sm:flex-initial sm:text-sm",
               isPreviewMode ? "bg-[#0047AB]" : "bg-[#FF4F00]",
@@ -176,7 +184,7 @@ export function CommandBar({
           <button
             key={scenario.id}
             type="button"
-            disabled={isLoading}
+            disabled={controlsDisabled}
             onClick={() => onScenarioClick(scenario)}
             title={`Dispatch: "${scenario.prompt}"`}
             className="brutal-btn-sm inline-flex items-center gap-1.5 bg-[#FFFDF8] px-2.5 py-1 font-mono text-[11px] font-bold text-[#111111] hover:bg-[#F4F1EA]"

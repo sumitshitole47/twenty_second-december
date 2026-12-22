@@ -17,6 +17,14 @@ import type {
 
 export type DispatchMode = "live" | "preview";
 
+export interface TimeMachineStep {
+  stepIndex: number;
+  label: string;
+  detail: string;
+  disruptionCount: number;
+  isLive: boolean;
+}
+
 export interface PreviewPlan {
   rawMessage: string;
   parsed: ParseResult;

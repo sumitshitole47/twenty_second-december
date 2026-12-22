@@ -7,10 +7,14 @@ import {
   ArrowLeft,
   ArrowRight,
   Check,
+  ChevronLeft,
+  ChevronRight,
   Crosshair,
   Eye,
   FlaskConical,
+  History,
   MapPin,
+  RotateCcw,
   User,
   X,
 } from "lucide-react";
@@ -21,6 +25,7 @@ import {
   type BaselineDiffEntry,
   type PreviewPlan,
   type SlotChangeRecord,
+  type TimeMachineStep,
   computeBaselineDiffMap,
   getBaselineTimetableSlots,
 } from "./types";
@@ -33,6 +38,11 @@ interface TimetableGridProps {
   previewPlan?: PreviewPlan | null;
   onApprovePreview?: () => void;
   onCancelPreview?: () => void;
+  timeMachineSteps?: TimeMachineStep[];
+  timeMachineIndex?: number;
+  isTimeMachineReadOnly?: boolean;
+  onTimeMachineChange?: (stepIndex: number) => void;
+  onReturnToLive?: () => void;
 }
 
 interface SlotCardProps {
@@ -513,11 +523,23 @@ export function TimetableGrid({
   previewPlan = null,
   onApprovePreview,
   onCancelPreview,
+  timeMachineSteps = [],
+  timeMachineIndex = 0,
+  isTimeMachineReadOnly = false,
+  onTimeMachineChange,
+  onReturnToLive,
 }: TimetableGridProps) {
   const baselineSlots = getBaselineTimetableSlots();
-  const isPreviewActive = previewPlan !== null && !viewBaseline;
-  const displaySlots = viewBaseline ? baselineSlots : timetable;
+  const effectiveViewBaseline = viewBaseline && !isTimeMachineReadOnly;
+  const isPreviewActive =
+    previewPlan !== null && !effectiveViewBaseline && !isTimeMachineReadOnly;
+  const displaySlots = effectiveViewBaseline ? baselineSlots : timetable;
   const baselineDiffMap = computeBaselineDiffMap(timetable);
+  const showTimeMachine = timeMachineSteps.length > 1 && Boolean(onTimeMachineChange);
+  const maxStepIndex = Math.max(0, timeMachineSteps.length - 1);
+  const activeStep =
+    timeMachineSteps[Math.min(Math.max(0, timeMachineIndex), maxStepIndex)];
+  const stepCode = String(timeMachineIndex).padStart(2, "0");
 
   const previewChangesBySlotId = new Map<string, SlotChangeRecord>();
   if (isPreviewActive) {
@@ -589,22 +611,150 @@ export function TimetableGrid({
 
         <button
           type="button"
+          disabled={isTimeMachineReadOnly}
           onClick={onToggleBaseline}
           className={[
-            "brutal-btn-sm inline-flex items-center gap-1.5 px-3 py-1 font-mono text-[11px] font-bold uppercase",
-            viewBaseline
+            "brutal-btn-sm inline-flex items-center gap-1.5 px-3 py-1 font-mono text-[11px] font-bold uppercase disabled:cursor-not-allowed disabled:opacity-45",
+            effectiveViewBaseline
               ? "bg-[#FEF3C7] text-[#92400E]"
               : "bg-[#FFFDF8] text-[#111111] hover:bg-[#F4F1EA]",
           ].join(" ")}
         >
           <Eye className="h-3.5 w-3.5" aria-hidden="true" />
-          <span>{viewBaseline ? "View Live" : "View Baseline"}</span>
+          <span>{effectiveViewBaseline ? "View Live" : "View Baseline"}</span>
         </button>
       </div>
 
+      {/* Time Machine Step Scrubber */}
+      {showTimeMachine && onTimeMachineChange && (
+        <div
+          role="region"
+          aria-label="Time Machine history scrubber"
+          className={[
+            "border-b-2 border-[#111111] px-4 py-2.5 transition-colors",
+            isTimeMachineReadOnly ? "bg-[#FEF3C7]" : "bg-[#F4F1EA]",
+          ].join(" ")}
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-1 border border-[#111111] bg-[#111111] px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-[#FFFDF8]">
+                <History className="h-3 w-3 shrink-0" aria-hidden="true" />
+                TIME MACHINE
+              </span>
+              <span className="font-mono text-[11px] font-bold uppercase text-[#111111]">
+                {activeStep?.label ?? `STEP ${stepCode}`}
+              </span>
+              {activeStep?.detail && (
+                <span className="max-w-[320px] truncate font-mono text-[10px] text-[#111111]/70">
+                  {activeStep.detail}
+                </span>
+              )}
+            </div>
+
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                aria-label="Previous step"
+                disabled={timeMachineIndex <= 0}
+                onClick={() => onTimeMachineChange(Math.max(0, timeMachineIndex - 1))}
+                className="border-2 border-[#111111] bg-[#FFFDF8] p-1 text-[#111111] hover:bg-[#111111] hover:text-[#FFFDF8] disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                aria-label="Next step"
+                disabled={timeMachineIndex >= maxStepIndex}
+                onClick={() =>
+                  onTimeMachineChange(Math.min(maxStepIndex, timeMachineIndex + 1))
+                }
+                className="border-2 border-[#111111] bg-[#FFFDF8] p-1 text-[#111111] hover:bg-[#111111] hover:text-[#FFFDF8] disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            </div>
+          </div>
+
+          <div className="mt-2 flex flex-wrap items-center gap-2.5">
+            <input
+              type="range"
+              aria-label="Scrub timetable history step"
+              min={0}
+              max={maxStepIndex}
+              step={1}
+              value={timeMachineIndex}
+              onChange={(event) => onTimeMachineChange(Number(event.target.value))}
+              className="h-2 min-w-[140px] flex-1 cursor-pointer appearance-none border border-[#111111] bg-[#FFFDF8] accent-[#111111]"
+            />
+            <div className="flex flex-wrap items-center gap-1">
+              {timeMachineSteps.map((step) => {
+                const isSelected = step.stepIndex === timeMachineIndex;
+                return (
+                  <button
+                    key={`tm-step-${step.stepIndex}`}
+                    type="button"
+                    onClick={() => onTimeMachineChange(step.stepIndex)}
+                    title={step.label}
+                    className={[
+                      "border border-[#111111] px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase transition-colors",
+                      isSelected
+                        ? step.isLive
+                          ? "bg-[#B8F229] text-[#111111]"
+                          : "bg-[#92400E] text-[#FFFDF8]"
+                        : "bg-[#FFFDF8] text-[#111111] hover:bg-[#111111] hover:text-[#FFFDF8]",
+                    ].join(" ")}
+                  >
+                    {step.isLive
+                      ? "LIVE"
+                      : String(step.stepIndex).padStart(2, "0")}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Time Machine Read-Only Amber Banner */}
+      <AnimatePresence initial={false}>
+        {isTimeMachineReadOnly && (
+          <motion.div
+            key="time-machine-banner"
+            role="status"
+            aria-live="polite"
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: "auto" }}
+            exit={{ opacity: 0, height: 0 }}
+            transition={{ duration: 0.18, ease: "easeOut" }}
+            className="overflow-hidden border-b-[3px] border-[#111111] bg-[#FEF3C7] text-[#92400E]"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2.5 px-4 py-2.5">
+              <div className="min-w-0">
+                <p className="font-mono text-xs font-bold uppercase tracking-wider">
+                  TIME MACHINE — VIEWING STEP {stepCode} (READ-ONLY)
+                </p>
+                <p className="mt-0.5 font-mono text-[10px] uppercase text-[#92400E]/85">
+                  Mutations paused until you return to live state.
+                </p>
+              </div>
+              {onReturnToLive && (
+                <button
+                  type="button"
+                  onClick={onReturnToLive}
+                  className="brutal-btn-sm inline-flex shrink-0 items-center gap-1.5 bg-[#111111] px-3 py-1.5 font-mono text-[11px] font-bold uppercase text-[#FFFDF8] hover:bg-[#92400E]"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>RETURN TO LIVE</span>
+                </button>
+              )}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
       {/* High-Contrast Cobalt Preview Mode Banner */}
       <AnimatePresence initial={false}>
-        {previewPlan && (
+        {previewPlan && !isTimeMachineReadOnly && (
           <motion.div
             key="preview-banner"
             role="region"
@@ -660,7 +810,7 @@ export function TimetableGrid({
 
       {/* Amber Baseline Warning Banner */}
       <AnimatePresence initial={false}>
-        {viewBaseline && (
+        {effectiveViewBaseline && (
           <motion.button
             key="baseline-banner"
             type="button"
@@ -773,7 +923,7 @@ export function TimetableGrid({
                           <SlotCard
                             key={slot.id}
                             slot={slot}
-                            isBaselineView={viewBaseline}
+                            isBaselineView={effectiveViewBaseline}
                             baselineDiff={baselineDiffMap.get(slot.id)}
                             introDelay={deterministicDelay}
                             highlightState={highlightState}

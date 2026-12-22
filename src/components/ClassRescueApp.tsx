@@ -35,6 +35,7 @@ import {
   type PreviewPlan,
   type QuickScenario,
   type SlotChangeRecord,
+  type TimeMachineStep,
   type UndoSnapshot,
 } from "./types";
 
@@ -140,17 +141,79 @@ export function ClassRescueApp() {
   >(null);
   const [lastWasAmbiguous, setLastWasAmbiguous] = useState(false);
   const [viewBaseline, setViewBaseline] = useState(false);
+  const [timeMachineIndex, setTimeMachineIndex] = useState<number | null>(null);
   const [highlightedResource, setHighlightedResource] =
     useState<ResourceHighlight | null>(null);
   const [stressTestOpen, setStressTestOpen] = useState(false);
 
+  const isTimeMachineReadOnly =
+    timeMachineIndex !== null &&
+    timeMachineIndex >= 0 &&
+    timeMachineIndex < undoStack.length;
+
+  const inspectedSnapshot = isTimeMachineReadOnly
+    ? undoStack[timeMachineIndex]
+    : null;
+
+  const timeMachineSteps = useMemo<TimeMachineStep[]>(() => {
+    if (timetableState.history.length === 0 && undoStack.length === 0) {
+      return [];
+    }
+    const steps: TimeMachineStep[] = undoStack.map((snap, idx) => {
+      const padded = String(idx).padStart(2, "0");
+      const lastEntry =
+        snap.commandLog.length > 0
+          ? snap.commandLog[snap.commandLog.length - 1]
+          : null;
+      return {
+        stepIndex: idx,
+        label: idx === 0 ? "STEP 00: BASELINE" : `STEP ${padded}`,
+        detail:
+          idx === 0
+            ? "Original clash-free timetable"
+            : lastEntry?.rawMessage ?? `${snap.state.history.length} disruption(s)`,
+        disruptionCount: snap.state.history.length,
+        isLive: false,
+      };
+    });
+    const liveIdx = undoStack.length;
+    const livePadded = String(liveIdx).padStart(2, "0");
+    const liveEntry =
+      commandLog.length > 0 ? commandLog[commandLog.length - 1] : null;
+    steps.push({
+      stepIndex: liveIdx,
+      label: `STEP ${livePadded}: LIVE`,
+      detail: liveEntry?.rawMessage ?? "Current live state",
+      disruptionCount: timetableState.history.length,
+      isLive: true,
+    });
+    return steps;
+  }, [commandLog, timetableState.history.length, undoStack]);
+
+  const activeStepIndex = isTimeMachineReadOnly
+    ? timeMachineIndex
+    : undoStack.length;
+
+  const displayState = inspectedSnapshot?.state ?? timetableState;
+  const displayCommandLog = inspectedSnapshot?.commandLog ?? commandLog;
+  const displayLatestNotice = inspectedSnapshot?.latestNotice ?? latestNotice;
+  const displayLatestChanges = inspectedSnapshot?.latestChanges ?? latestChanges;
+  const displayParserMode = inspectedSnapshot
+    ? inspectedSnapshot.parserMode
+    : parserMode;
+  const displayFallbackReason = inspectedSnapshot
+    ? inspectedSnapshot.fallbackReason
+    : fallbackReason;
+
   const verification = useMemo(
-    () => verifyZeroClashes(timetableState.timetable, timetableState.unavailable),
-    [timetableState.timetable, timetableState.unavailable]
+    () => verifyZeroClashes(displayState.timetable, displayState.unavailable),
+    [displayState.timetable, displayState.unavailable]
   );
 
   const latestCommand =
-    commandLog.length > 0 ? commandLog[commandLog.length - 1] : null;
+    displayCommandLog.length > 0
+      ? displayCommandLog[displayCommandLog.length - 1]
+      : null;
 
   const computePlan = useCallback(
     (
@@ -315,6 +378,7 @@ export function ClassRescueApp() {
       setErrorMessage(null);
       setInfoMessage(null);
       setViewBaseline(false);
+      setTimeMachineIndex(null);
       setInputValue("");
     },
     [
@@ -372,7 +436,7 @@ export function ClassRescueApp() {
   const dispatchMessage = useCallback(
     async (rawText: string, options?: { fresh?: boolean }) => {
       const trimmed = rawText.trim();
-      if (!trimmed || isLoading) return;
+      if (!trimmed || isLoading || isTimeMachineReadOnly) return;
 
       const isFresh = options?.fresh ?? false;
       const shouldTryClarificationFollowUp =
@@ -442,6 +506,7 @@ export function ClassRescueApp() {
       applyParsedDisruptions,
       dispatchMode,
       isLoading,
+      isTimeMachineReadOnly,
       lastWasAmbiguous,
     ]
   );
@@ -459,16 +524,16 @@ export function ClassRescueApp() {
   );
 
   const handleApprovePreview = useCallback(() => {
-    if (!previewPlan) return;
+    if (!previewPlan || isTimeMachineReadOnly) return;
     commitPlan(previewPlan);
-  }, [commitPlan, previewPlan]);
+  }, [commitPlan, isTimeMachineReadOnly, previewPlan]);
 
   const handleCancelPreview = useCallback(() => {
     setPreviewPlan(null);
   }, []);
 
   const handleUndo = useCallback(() => {
-    if (undoStack.length === 0) return;
+    if (undoStack.length === 0 || isTimeMachineReadOnly) return;
     const previous = undoStack[undoStack.length - 1];
     setUndoStack((prev) => prev.slice(0, -1));
     setTimetableState(previous.state);
@@ -486,10 +551,12 @@ export function ClassRescueApp() {
     setAmbiguousOriginalMessage(null);
     setLastWasAmbiguous(false);
     setViewBaseline(false);
-  }, [undoStack]);
+    setTimeMachineIndex(null);
+  }, [isTimeMachineReadOnly, undoStack]);
 
   const handleLoadStressScenario = useCallback(
     (disruption: Disruption, baseMode: StressTestBaseMode) => {
+      if (isTimeMachineReadOnly) return;
       const summary = `${disruption.entityName} unavailable (${disruption.affectedPeriods.join(", ")})`;
       const parsed: ParseResult = {
         status: "parsed",
@@ -541,6 +608,7 @@ export function ClassRescueApp() {
         setLatestDisruptionCount(plan.entry.disruptions.length);
         setParserMode(plan.parsed.parserMode);
         setFallbackReason(plan.parsed.fallbackReason);
+        setTimeMachineIndex(null);
         setInfoMessage(
           `Loaded stress test scenario from Baseline: ${disruption.entityName} full-day failure.`
         );
@@ -564,7 +632,7 @@ export function ClassRescueApp() {
         `Loaded stress test scenario on Current State: ${disruption.entityName} full-day failure.`
       );
     },
-    [commitPlan, computePlan, timetableState.unavailable]
+    [commitPlan, computePlan, isTimeMachineReadOnly, timetableState.unavailable]
   );
 
   const handleReset = useCallback(() => {
@@ -584,20 +652,36 @@ export function ClassRescueApp() {
     setAmbiguousOriginalMessage(null);
     setLastWasAmbiguous(false);
     setViewBaseline(false);
+    setTimeMachineIndex(null);
     setHighlightedResource(null);
     setInputValue("");
   }, []);
+
+  const handleTimeMachineChange = useCallback(
+    (stepIndex: number) => {
+      if (stepIndex >= undoStack.length) {
+        setTimeMachineIndex(null);
+      } else {
+        setTimeMachineIndex(Math.max(0, stepIndex));
+        setViewBaseline(false);
+        setStressTestOpen(false);
+      }
+    },
+    [undoStack.length]
+  );
 
   return (
     <MotionConfig reducedMotion="user">
       <div className="flex min-h-screen flex-col">
         <HeaderBar
-          activeDisruptionCount={timetableState.history.length}
-          parserMode={parserMode}
-          fallbackReason={fallbackReason}
+          activeDisruptionCount={displayState.history.length}
+          parserMode={displayParserMode}
+          fallbackReason={displayFallbackReason}
           verification={verification}
-          canUndo={undoStack.length > 0}
-          onOpenStressTest={() => setStressTestOpen(true)}
+          canUndo={undoStack.length > 0 && !isTimeMachineReadOnly}
+          onOpenStressTest={() => {
+            if (!isTimeMachineReadOnly) setStressTestOpen(true);
+          }}
           onUndo={handleUndo}
           onReset={handleReset}
         />
@@ -611,6 +695,7 @@ export function ClassRescueApp() {
             dispatchMode={dispatchMode}
             onDispatchModeChange={setDispatchMode}
             isLoading={isLoading}
+            disabled={isTimeMachineReadOnly}
             clarificationQuestion={clarificationQuestion}
             clarificationAttempt={clarificationAttempt}
             onDismissClarification={() => {
@@ -625,38 +710,43 @@ export function ClassRescueApp() {
             onDismissInfo={() => setInfoMessage(null)}
           />
 
-          <DisruptionRail history={timetableState.history} />
+          <DisruptionRail history={displayState.history} />
 
           {/* Responsive 12-col Desktop Dispatch Layout */}
           <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:items-start">
             <div className="lg:col-span-8">
               <TimetableGrid
-                timetable={timetableState.timetable}
+                timetable={displayState.timetable}
                 viewBaseline={viewBaseline}
                 onToggleBaseline={() => setViewBaseline((prev) => !prev)}
                 highlightedResource={highlightedResource}
                 previewPlan={previewPlan}
                 onApprovePreview={handleApprovePreview}
                 onCancelPreview={handleCancelPreview}
+                timeMachineSteps={timeMachineSteps}
+                timeMachineIndex={activeStepIndex}
+                isTimeMachineReadOnly={isTimeMachineReadOnly}
+                onTimeMachineChange={handleTimeMachineChange}
+                onReturnToLive={() => setTimeMachineIndex(null)}
               />
             </div>
 
             <div className="space-y-4 lg:col-span-4">
               <ResourceMatrix
-                state={timetableState}
+                state={displayState}
                 highlightedResource={highlightedResource}
                 onHighlightChange={setHighlightedResource}
               />
               <ReasoningPanel
                 latestCommand={latestCommand}
-                commandLog={commandLog}
-                timetable={timetableState.timetable}
+                commandLog={displayCommandLog}
+                timetable={displayState.timetable}
               />
               <NoticeSlip
-                notice={latestNotice}
+                notice={displayLatestNotice}
                 verification={verification}
-                state={timetableState}
-                latestChanges={latestChanges}
+                state={displayState}
+                latestChanges={displayLatestChanges}
                 latestCommand={latestCommand}
               />
             </div>
