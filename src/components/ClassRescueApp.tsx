@@ -15,7 +15,7 @@ import { DisruptionRail } from "./DisruptionRail";
 import { TimetableGrid } from "./TimetableGrid";
 import { ReasoningPanel } from "./ReasoningPanel";
 import { NoticeSlip } from "./NoticeSlip";
-import { ResourceMatrix } from "./ResourceMatrix";
+import { ResourceMatrix, type ResourceHighlight } from "./ResourceMatrix";
 import {
   ALREADY_RECORDED_MESSAGE,
   areAllDisruptionsRecorded,
@@ -110,6 +110,8 @@ export function ClassRescueApp() {
   >(null);
   const [lastWasAmbiguous, setLastWasAmbiguous] = useState(false);
   const [viewBaseline, setViewBaseline] = useState(false);
+  const [highlightedResource, setHighlightedResource] =
+    useState<ResourceHighlight | null>(null);
 
   const verification = useMemo(
     () => verifyZeroClashes(timetableState.timetable, timetableState.unavailable),
@@ -380,6 +382,7 @@ export function ClassRescueApp() {
     setAmbiguousOriginalMessage(null);
     setLastWasAmbiguous(false);
     setViewBaseline(false);
+    setHighlightedResource(null);
     setInputValue("");
   }, []);
 
@@ -426,17 +429,28 @@ export function ClassRescueApp() {
                 timetable={timetableState.timetable}
                 viewBaseline={viewBaseline}
                 onToggleBaseline={() => setViewBaseline((prev) => !prev)}
+                highlightedResource={highlightedResource}
               />
             </div>
 
-            <div className="space-y-5 lg:col-span-4">
+            <div className="space-y-4 lg:col-span-4">
+              <ResourceMatrix
+                state={timetableState}
+                highlightedResource={highlightedResource}
+                onHighlightChange={setHighlightedResource}
+              />
               <ReasoningPanel
                 latestCommand={latestCommand}
                 commandLog={commandLog}
                 timetable={timetableState.timetable}
               />
-              <NoticeSlip notice={latestNotice} />
-              <ResourceMatrix state={timetableState} />
+              <NoticeSlip
+                notice={latestNotice}
+                verification={verification}
+                state={timetableState}
+                latestChanges={latestChanges}
+                latestCommand={latestCommand}
+              />
             </div>
           </div>
         </main>

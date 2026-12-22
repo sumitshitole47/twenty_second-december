@@ -12,8 +12,15 @@ import {
   type TimetableState,
 } from "@/lib/data";
 
+export interface ResourceHighlight {
+  kind: "teacher" | "room";
+  name: string;
+}
+
 interface ResourceMatrixProps {
   state: TimetableState;
+  highlightedResource?: ResourceHighlight | null;
+  onHighlightChange?: (resource: ResourceHighlight | null) => void;
 }
 
 type CellStatus = "OUT" | "BUSY" | "FREE" | "UNLISTED";
@@ -154,9 +161,21 @@ function getCellClassName(status: CellStatus): string {
   }
 }
 
+function isRowHighlighted(
+  highlighted: ResourceHighlight | null | undefined,
+  kind: "teacher" | "room",
+  name: string
+): boolean {
+  if (!highlighted) return false;
+  return (
+    highlighted.kind === kind &&
+    normalizeName(highlighted.name) === normalizeName(name)
+  );
+}
+
 function StatusCell({ info }: { info: CellInfo }) {
   return (
-    <td className="px-1.5 py-1.5 text-center align-middle">
+    <td className="px-1 py-[3px] text-center align-middle">
       <AnimatePresence mode="wait" initial={false}>
         <motion.span
           key={info.status}
@@ -175,7 +194,7 @@ function StatusCell({ info }: { info: CellInfo }) {
               : undefined
           }
           className={[
-            "inline-flex h-6 w-full min-w-[44px] items-center justify-center font-mono text-[10px] font-bold uppercase tracking-wider transition-colors duration-150",
+            "inline-flex h-[19px] w-full min-w-[40px] items-center justify-center font-mono text-[9px] font-bold uppercase tracking-wider transition-colors duration-150",
             getCellClassName(info.status),
           ].join(" ")}
         >
@@ -186,7 +205,11 @@ function StatusCell({ info }: { info: CellInfo }) {
   );
 }
 
-export function ResourceMatrix({ state }: ResourceMatrixProps) {
+export function ResourceMatrix({
+  state,
+  highlightedResource = null,
+  onHighlightChange,
+}: ResourceMatrixProps) {
   const teacherRows = ALL_TEACHERS.map((name) => ({
     name,
     cells: PERIODS.map((period) => ({
@@ -217,47 +240,47 @@ export function ResourceMatrix({ state }: ResourceMatrixProps) {
   return (
     <section
       aria-label="Resource availability matrix"
-      className="brutal-card overflow-hidden"
+      className="no-print brutal-card overflow-hidden"
     >
-      {/* Header */}
-      <div className="border-b-2 border-[#111111] bg-[#FFFDF8] px-4 py-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2 className="font-mono text-xs font-bold uppercase tracking-wider text-[#111111]">
-              RESOURCE MATRIX
+      {/* Compact Header */}
+      <div className="border-b-2 border-[#111111] bg-[#FFFDF8] px-3 py-2">
+        <div className="flex flex-wrap items-center justify-between gap-1.5">
+          <div className="flex items-baseline gap-2">
+            <h2 className="font-sans text-sm font-bold uppercase tracking-tight text-[#111111]">
+              Resource Matrix
             </h2>
-            <p className="mt-0.5 font-mono text-[10px] uppercase text-[#111111]/60">
-              LIVE FACULTY &amp; ROOM STATUS
-            </p>
+            <span className="font-mono text-[9px] font-bold uppercase tracking-wider text-[#FF4F00]">
+              HOVER TO TRACE
+            </span>
           </div>
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1">
             {outCellCount > 0 ? (
-              <span className="border border-[#111111] bg-[#E11D48] px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase text-[#FFFDF8]">
+              <span className="border border-[#111111] bg-[#E11D48] px-1.5 py-0 font-mono text-[9px] font-bold uppercase leading-[1.5] text-[#FFFDF8]">
                 {outCellCount} OUT
               </span>
             ) : null}
-            <span className="border border-[#111111] bg-[#F4F1EA] px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase text-[#111111]">
+            <span className="border border-[#111111] bg-[#F4F1EA] px-1.5 py-0 font-mono text-[9px] font-bold uppercase leading-[1.5] text-[#111111]">
               {ALL_TEACHERS.length}F · {ALL_ROOMS.length}R
             </span>
           </div>
         </div>
 
-        {/* Legend */}
+        {/* Compact Legend */}
         <div
           aria-label="Status legend"
-          className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 font-mono text-[9px] font-bold uppercase tracking-wider text-[#111111]/80"
+          className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 font-mono text-[9px] font-bold uppercase tracking-wider text-[#111111]/80"
         >
           <span className="inline-flex items-center gap-1">
-            <span className="inline-block h-2.5 w-2.5 border border-[#111111] bg-[#B8F229]" />
+            <span className="inline-block h-2 w-2 border border-[#111111] bg-[#B8F229]" />
             FREE
           </span>
           <span className="inline-flex items-center gap-1">
-            <span className="inline-block h-2.5 w-2.5 border border-[#111111] bg-[#111111]" />
+            <span className="inline-block h-2 w-2 border border-[#111111] bg-[#111111]" />
             BUSY
           </span>
           <span className="inline-flex items-center gap-1">
             <span
-              className="inline-block h-2.5 w-2.5 border border-[#111111] bg-[#E11D48]"
+              className="inline-block h-2 w-2 border border-[#111111] bg-[#E11D48]"
               style={{
                 backgroundImage:
                   "repeating-linear-gradient(-45deg, rgba(17,17,17,0.22) 0px, rgba(17,17,17,0.22) 2px, transparent 2px, transparent 4px)",
@@ -266,20 +289,23 @@ export function ResourceMatrix({ state }: ResourceMatrixProps) {
             OUT
           </span>
           <span className="inline-flex items-center gap-1">
-            <span className="inline-block h-2.5 w-2.5 border border-dashed border-[#111111]/45 bg-[#F4F1EA]" />
+            <span className="inline-block h-2 w-2 border border-dashed border-[#111111]/45 bg-[#F4F1EA]" />
             — UNLISTED
           </span>
         </div>
       </div>
 
-      {/* Matrix table */}
+      {/* Compact Matrix Table */}
       <div className="overflow-x-auto bg-[#FFFDF8]">
-        <table className="w-full min-w-[260px] border-collapse">
+        <table
+          className="w-full min-w-[240px] border-collapse"
+          onMouseLeave={() => onHighlightChange?.(null)}
+        >
           <thead>
             <tr className="border-b-2 border-[#111111] bg-[#F4F1EA]">
               <th
                 scope="col"
-                className="px-3 py-2 text-left font-mono text-[10px] font-bold uppercase tracking-wider text-[#111111]"
+                className="px-2.5 py-1 text-left font-mono text-[9px] font-bold uppercase tracking-wider text-[#111111]"
               >
                 RESOURCE
               </th>
@@ -287,7 +313,7 @@ export function ResourceMatrix({ state }: ResourceMatrixProps) {
                 <th
                   key={period}
                   scope="col"
-                  className="px-1.5 py-2 text-center font-mono text-[10px] font-bold uppercase tracking-wider text-[#111111]"
+                  className="px-1 py-1 text-center font-mono text-[9px] font-bold uppercase tracking-wider text-[#111111]"
                 >
                   {period}
                 </th>
@@ -296,71 +322,117 @@ export function ResourceMatrix({ state }: ResourceMatrixProps) {
           </thead>
           <tbody>
             {/* Faculty subheader */}
-            <tr className="border-b border-[#111111] bg-[#F4F1EA]/70">
+            <tr className="border-b border-[#111111] bg-[#F4F1EA]/80">
               <th
                 scope="colgroup"
                 colSpan={PERIODS.length + 1}
-                className="px-3 py-1 text-left font-mono text-[9px] font-bold uppercase tracking-widest text-[#111111]/70"
+                className="px-2.5 py-0.5 text-left font-mono text-[8px] font-bold uppercase tracking-widest text-[#111111]/70"
               >
-                FACULTY
+                FACULTY ({teacherRows.length})
               </th>
             </tr>
-            {teacherRows.map((row) => (
-              <tr
-                key={`teacher-${row.name}`}
-                className="border-b border-[#111111]/15 last:border-b-0"
-              >
-                <th
-                  scope="row"
-                  className="whitespace-nowrap px-3 py-1.5 text-left font-mono text-[11px] font-semibold text-[#111111]"
+            {teacherRows.map((row) => {
+              const active = isRowHighlighted(
+                highlightedResource,
+                "teacher",
+                row.name
+              );
+              return (
+                <tr
+                  key={`teacher-${row.name}`}
+                  tabIndex={0}
+                  onMouseEnter={() =>
+                    onHighlightChange?.({ kind: "teacher", name: row.name })
+                  }
+                  onFocus={() =>
+                    onHighlightChange?.({ kind: "teacher", name: row.name })
+                  }
+                  onBlur={() => onHighlightChange?.(null)}
+                  className={[
+                    "cursor-crosshair border-b border-[#111111]/15 transition-colors last:border-b-0 focus:outline-none",
+                    active
+                      ? "bg-[#FEF3C7] ring-1 ring-inset ring-[#FF4F00]"
+                      : "hover:bg-[#FEF3C7]/70",
+                  ].join(" ")}
                 >
-                  {row.name}
-                </th>
-                {row.cells.map((cell) => (
-                  <StatusCell
-                    key={`teacher-${row.name}-${cell.period}`}
-                    info={cell.info}
-                  />
-                ))}
-              </tr>
-            ))}
+                  <th
+                    scope="row"
+                    className={[
+                      "whitespace-nowrap border-l-[3px] px-2 py-[3px] text-left font-mono text-[10px] font-bold text-[#111111]",
+                      active ? "border-l-[#FF4F00]" : "border-l-transparent",
+                    ].join(" ")}
+                  >
+                    {row.name}
+                  </th>
+                  {row.cells.map((cell) => (
+                    <StatusCell
+                      key={`teacher-${row.name}-${cell.period}`}
+                      info={cell.info}
+                    />
+                  ))}
+                </tr>
+              );
+            })}
 
             {/* Rooms & Labs subheader */}
-            <tr className="border-y border-[#111111] bg-[#F4F1EA]/70">
+            <tr className="border-y border-[#111111] bg-[#F4F1EA]/80">
               <th
                 scope="colgroup"
                 colSpan={PERIODS.length + 1}
-                className="px-3 py-1 text-left font-mono text-[9px] font-bold uppercase tracking-widest text-[#111111]/70"
+                className="px-2.5 py-0.5 text-left font-mono text-[8px] font-bold uppercase tracking-widest text-[#111111]/70"
               >
-                ROOMS &amp; LABS
+                ROOMS &amp; LABS ({roomRows.length})
               </th>
             </tr>
-            {roomRows.map((row) => (
-              <tr
-                key={`room-${row.name}`}
-                className="border-b border-[#111111]/15 last:border-b-0"
-              >
-                <th
-                  scope="row"
-                  className="whitespace-nowrap px-3 py-1.5 text-left font-mono text-[11px] font-semibold text-[#111111]"
+            {roomRows.map((row) => {
+              const active = isRowHighlighted(
+                highlightedResource,
+                "room",
+                row.name
+              );
+              return (
+                <tr
+                  key={`room-${row.name}`}
+                  tabIndex={0}
+                  onMouseEnter={() =>
+                    onHighlightChange?.({ kind: "room", name: row.name })
+                  }
+                  onFocus={() =>
+                    onHighlightChange?.({ kind: "room", name: row.name })
+                  }
+                  onBlur={() => onHighlightChange?.(null)}
+                  className={[
+                    "cursor-crosshair border-b border-[#111111]/15 transition-colors last:border-b-0 focus:outline-none",
+                    active
+                      ? "bg-[#FEF3C7] ring-1 ring-inset ring-[#FF4F00]"
+                      : "hover:bg-[#FEF3C7]/70",
+                  ].join(" ")}
                 >
-                  <span className="inline-flex items-center gap-1.5">
-                    <span>{row.name}</span>
-                    {row.isLab ? (
-                      <span className="border border-[#111111] bg-[#DBEAFE] px-1 py-0 font-mono text-[8px] font-bold uppercase leading-[1.3] text-[#1D4ED8]">
-                        LAB
-                      </span>
-                    ) : null}
-                  </span>
-                </th>
-                {row.cells.map((cell) => (
-                  <StatusCell
-                    key={`room-${row.name}-${cell.period}`}
-                    info={cell.info}
-                  />
-                ))}
-              </tr>
-            ))}
+                  <th
+                    scope="row"
+                    className={[
+                      "whitespace-nowrap border-l-[3px] px-2 py-[3px] text-left font-mono text-[10px] font-bold text-[#111111]",
+                      active ? "border-l-[#FF4F00]" : "border-l-transparent",
+                    ].join(" ")}
+                  >
+                    <span className="inline-flex items-center gap-1">
+                      <span>{row.name}</span>
+                      {row.isLab ? (
+                        <span className="border border-[#111111] bg-[#DBEAFE] px-1 py-0 font-mono text-[7px] font-bold uppercase leading-[1.35] text-[#1D4ED8]">
+                          LAB
+                        </span>
+                      ) : null}
+                    </span>
+                  </th>
+                  {row.cells.map((cell) => (
+                    <StatusCell
+                      key={`room-${row.name}-${cell.period}`}
+                      info={cell.info}
+                    />
+                  ))}
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>

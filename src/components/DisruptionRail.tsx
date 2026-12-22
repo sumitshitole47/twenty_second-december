@@ -30,13 +30,18 @@ export function DisruptionRail({ history }: DisruptionRailProps) {
     return (
       <section
         aria-label="Active disruption stack"
-        className="flex items-center gap-2 border-2 border-dashed border-[#111111]/35 bg-[#FFFDF8]/70 px-3.5 py-2 font-mono text-[11px] font-bold uppercase tracking-wider text-[#111111]/65"
+        className="no-print flex flex-wrap items-center justify-between gap-2 border-2 border-dashed border-[#111111]/45 bg-[#FFFDF8]/85 px-3.5 py-2 font-mono text-[11px] font-bold uppercase tracking-wider text-[#111111]/75"
       >
-        <span
-          aria-hidden="true"
-          className="inline-block h-2 w-2 shrink-0 border border-[#111111]/50 bg-[#B8F229]"
-        />
-        <span>ACTIVE STACK: 0 DISRUPTIONS — BASELINE NOMINAL</span>
+        <div className="flex items-center gap-2">
+          <span
+            aria-hidden="true"
+            className="inline-block h-2.5 w-2.5 shrink-0 border-2 border-[#111111] bg-[#B8F229]"
+          />
+          <span>ACTIVE STACK: 0 DISRUPTIONS — BASELINE NOMINAL</span>
+        </div>
+        <span className="border border-[#111111]/35 bg-[#F4F1EA] px-1.5 py-0.5 text-[9px] font-bold tracking-widest text-[#111111]/65">
+          STANDBY
+        </span>
       </section>
     );
   }
@@ -44,13 +49,13 @@ export function DisruptionRail({ history }: DisruptionRailProps) {
   return (
     <section
       aria-label="Active disruption stack"
-      className="brutal-card-sm bg-[#FFFDF8] px-3 py-2.5 sm:px-4"
+      className="no-print brutal-card-sm bg-[#FFFDF8] px-3 py-2 sm:px-4"
     >
       <div className="flex items-center gap-2 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible sm:pb-0">
         <span className="inline-flex shrink-0 items-center gap-1.5 border-2 border-[#111111] bg-[#111111] px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-wider text-[#FFFDF8]">
           <span
             aria-hidden="true"
-            className="inline-block h-1.5 w-1.5 bg-[#FF4F00]"
+            className="inline-block h-2 w-2 bg-[#FF4F00]"
           />
           <span>ACTIVE STACK ({history.length})</span>
         </span>
@@ -78,7 +83,7 @@ export function DisruptionRail({ history }: DisruptionRailProps) {
                 {index > 0 && (
                   <span
                     aria-hidden="true"
-                    className="select-none font-mono text-sm font-bold text-[#111111]/60"
+                    className="select-none font-mono text-sm font-bold text-[#FF4F00]"
                   >
                     →
                   </span>
@@ -87,7 +92,7 @@ export function DisruptionRail({ history }: DisruptionRailProps) {
                 <div
                   title={entry.disruption.rawMessage}
                   className={`inline-flex items-center gap-2 border-2 border-[#111111] px-2.5 py-1 font-mono text-[11px] font-bold text-[#111111] shadow-[2px_2px_0px_#111111] ${
-                    entry.valid ? "bg-[#F4F1EA]" : "bg-[#FFFDF8]"
+                    entry.valid ? "bg-[#F4F1EA]" : "bg-[#FFE4E6]"
                   }`}
                 >
                   <span

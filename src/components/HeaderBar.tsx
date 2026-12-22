@@ -24,13 +24,15 @@ interface AuditPillProps {
   pulseOnFail?: boolean;
 }
 
+const SPLIT_FLAP_TITLE = ["CLASS", "RESCUE"] as const;
+
 function AuditPill({ ok, okLabel, failLabel, pulseOnFail = false }: AuditPillProps) {
   if (!ok && pulseOnFail) {
     return (
       <motion.span
         animate={{ opacity: [1, 0.72, 1], scale: [1, 1.04, 1] }}
         transition={{ duration: 1.2, repeat: Infinity, ease: "easeInOut" }}
-        className="inline-flex items-center border-2 border-[#111111] bg-[#E11D48] px-2.5 py-1 font-mono text-[11px] font-bold tracking-tight whitespace-nowrap text-[#FFFDF8] shadow-[2px_2px_0px_#111111]"
+        className="inline-flex items-center border-2 border-[#111111] bg-[#E11D48] px-2 py-0.5 font-mono text-[10px] font-bold tracking-tight whitespace-nowrap text-[#FFFDF8] shadow-[2px_2px_0px_#111111] sm:px-2.5 sm:py-1 sm:text-[11px]"
       >
         {failLabel}
       </motion.span>
@@ -40,7 +42,7 @@ function AuditPill({ ok, okLabel, failLabel, pulseOnFail = false }: AuditPillPro
   return (
     <span
       className={[
-        "inline-flex items-center px-2.5 py-1 border-2 border-[#111111] font-mono text-[11px] font-bold tracking-tight whitespace-nowrap shadow-[2px_2px_0px_#111111]",
+        "inline-flex items-center border-2 border-[#111111] px-2 py-0.5 font-mono text-[10px] font-bold tracking-tight whitespace-nowrap shadow-[2px_2px_0px_#111111] sm:px-2.5 sm:py-1 sm:text-[11px]",
         ok
           ? "bg-[#B8F229] text-[#111111]"
           : "bg-[#E11D48] text-[#FFFDF8]",
@@ -92,22 +94,58 @@ export function HeaderBar({
 
   return (
     <>
-      <header className="w-full border-b-2 border-[#111111] bg-[#FFFDF8]">
-        <div className="mx-auto max-w-7xl px-4 py-3 sm:px-6">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            {/* Left: Wordmark, status dot, disruption counter, parser pill */}
-            <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
-              <div className="flex items-center gap-2">
+      <header className="no-print w-full border-b-[3px] border-[#111111] bg-[#FFFDF8]">
+        <div className="mx-auto max-w-7xl px-4 py-2.5 sm:px-6 sm:py-3">
+          <div className="flex flex-wrap items-center justify-between gap-2.5 sm:gap-3">
+            {/* Left: Bold Swiss-Brutalist Display Wordmark + status badges */}
+            <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+              <div className="flex items-center gap-2.5">
                 <span
                   aria-hidden="true"
-                  className="inline-block h-3 w-3 shrink-0 rounded-full border-2 border-[#111111] bg-[#FF4F00] animate-pulse"
+                  className="inline-block h-3.5 w-3.5 shrink-0 border-2 border-[#111111] bg-[#FF4F00] shadow-[2px_2px_0px_#111111]"
                 />
-                <h1 className="font-sans text-lg font-bold tracking-tight uppercase text-[#111111] sm:text-xl">
-                  CLASSRESCUE <span className="text-[#FF4F00]">{"//"}</span> LIVE DISPATCH
+                <h1
+                  className="flex flex-wrap items-baseline gap-x-1.5 font-sans text-xl font-bold uppercase leading-none tracking-[-0.03em] text-[#111111] sm:text-2xl"
+                  style={{ perspective: 700 }}
+                >
+                  <span className="inline-flex items-center">
+                    {SPLIT_FLAP_TITLE.map((segment, idx) => (
+                      <motion.span
+                        key={segment}
+                        initial={{ rotateX: -85, opacity: 0 }}
+                        animate={{ rotateX: 0, opacity: 1 }}
+                        transition={{
+                          duration: 0.42,
+                          delay: idx * 0.12,
+                          ease: [0.22, 1, 0.36, 1],
+                        }}
+                        style={{
+                          transformOrigin: "center bottom",
+                          backfaceVisibility: "hidden",
+                        }}
+                        className={[
+                          "inline-block border-2 border-[#111111] px-1.5 py-0.5 leading-none",
+                          idx === 0
+                            ? "bg-[#111111] text-[#FFFDF8]"
+                            : "-ml-[2px] bg-[#FF4F00] text-[#FFFDF8]",
+                        ].join(" ")}
+                      >
+                        {segment}
+                      </motion.span>
+                    ))}
+                  </span>
+                  <motion.span
+                    initial={{ opacity: 0, x: -6 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    transition={{ duration: 0.32, delay: 0.24, ease: "easeOut" }}
+                    className="font-mono text-xs font-bold uppercase tracking-[0.14em] text-[#111111]/80 sm:text-sm"
+                  >
+                    {"//"} LIVE DISPATCH
+                  </motion.span>
                 </h1>
               </div>
 
-              <span className="inline-flex items-center border-2 border-[#111111] bg-[#111111] px-2 py-0.5 font-mono text-[11px] font-bold uppercase text-[#FFFDF8]">
+              <span className="inline-flex items-center border-2 border-[#111111] bg-[#111111] px-2 py-0.5 font-mono text-[10px] font-bold uppercase text-[#B8F229] sm:text-[11px]">
                 {activeDisruptionCount}{" "}
                 {activeDisruptionCount === 1 ? "DISRUPTION" : "DISRUPTIONS"}
               </span>
@@ -118,28 +156,28 @@ export function HeaderBar({
                     ? `Fallback reason: ${fallbackReason}`
                     : undefined
                 }
-                className={`inline-flex items-center border-2 border-[#111111] px-2 py-0.5 font-mono text-[11px] font-bold uppercase ${parserBadgeClass}`}
+                className={`inline-flex items-center border-2 border-[#111111] px-2 py-0.5 font-mono text-[10px] font-bold uppercase sm:text-[11px] ${parserBadgeClass}`}
               >
                 {parserLabel}
               </span>
             </div>
 
-            {/* Right: Rubric guide, Undo Last, Reset Board */}
+            {/* Right: How To Test, Undo Last, Reset Board */}
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 onClick={() => setRubricOpen(true)}
-                className="brutal-btn-sm inline-flex items-center gap-1.5 bg-[#FFFDF8] px-2.5 py-1.5 font-mono text-xs font-bold uppercase text-[#111111] hover:bg-[#DBEAFE]"
+                className="brutal-btn-sm inline-flex items-center gap-1.5 bg-[#FFFDF8] px-2.5 py-1.5 font-mono text-[11px] font-bold uppercase text-[#111111] hover:bg-[#DBEAFE] sm:text-xs"
               >
                 <HelpCircle className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>[? RUBRIC GUIDE]</span>
+                <span>[? HOW TO TEST]</span>
               </button>
 
               <button
                 type="button"
                 onClick={onUndo}
                 disabled={!canUndo}
-                className="brutal-btn-sm inline-flex items-center gap-1.5 bg-[#FFFDF8] px-2.5 py-1.5 font-mono text-xs font-bold uppercase text-[#111111] hover:bg-[#FEF3C7]"
+                className="brutal-btn-sm inline-flex items-center gap-1.5 bg-[#FFFDF8] px-2.5 py-1.5 font-mono text-[11px] font-bold uppercase text-[#111111] hover:bg-[#FEF3C7] sm:text-xs"
               >
                 <Undo2 className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Undo Last</span>
@@ -148,7 +186,7 @@ export function HeaderBar({
               <button
                 type="button"
                 onClick={onReset}
-                className="brutal-btn-sm inline-flex items-center gap-1.5 bg-[#111111] px-2.5 py-1.5 font-mono text-xs font-bold uppercase text-[#FFFDF8] hover:bg-[#E11D48]"
+                className="brutal-btn-sm inline-flex items-center gap-1.5 bg-[#111111] px-2.5 py-1.5 font-mono text-[11px] font-bold uppercase text-[#FFFDF8] hover:bg-[#E11D48] sm:text-xs"
               >
                 <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Reset Board</span>
@@ -159,8 +197,8 @@ export function HeaderBar({
 
         {/* Live Clash-Audit Strip */}
         <div className="border-t-2 border-[#111111] bg-[#F4F1EA]">
-          <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-2 px-4 py-2 sm:px-6">
-            <span className="mr-1 font-mono text-[10px] font-bold uppercase tracking-wider text-[#111111]/70">
+          <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-1.5 px-4 py-1.5 sm:gap-2 sm:px-6 sm:py-2">
+            <span className="mr-1 font-mono text-[10px] font-bold uppercase tracking-widest text-[#111111]/75">
               LIVE AUDIT:
             </span>
 
@@ -200,7 +238,7 @@ export function HeaderBar({
         </div>
       </header>
 
-      {/* Rubric Guide Modal */}
+      {/* How To Test Modal */}
       <AnimatePresence>
         {rubricOpen && (
           <motion.div
@@ -209,7 +247,7 @@ export function HeaderBar({
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.18, ease: "easeOut" }}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-[#111111]/60 p-4"
+            className="no-print fixed inset-0 z-50 flex items-center justify-center bg-[#111111]/65 p-4"
             onClick={() => setRubricOpen(false)}
             role="dialog"
             aria-modal="true"
@@ -227,19 +265,19 @@ export function HeaderBar({
               <div className="mb-4 flex items-start justify-between gap-4 border-b-2 border-[#111111] pb-3">
                 <div>
                   <p className="font-mono text-[11px] font-bold uppercase tracking-wider text-[#FF4F00]">
-                    20-SECOND JUDGE AUDIT
+                    20-SECOND JUDGE WALKTHROUGH
                   </p>
                   <h2
                     id="rubric-modal-title"
                     className="font-sans text-xl font-bold uppercase tracking-tight text-[#111111]"
                   >
-                    Competition Rubric Guide
+                    How To Test ClassRescue
                   </h2>
                 </div>
                 <button
                   type="button"
                   onClick={() => setRubricOpen(false)}
-                  aria-label="Close rubric guide"
+                  aria-label="Close test guide"
                   className="brutal-btn-sm inline-flex h-8 w-8 shrink-0 items-center justify-center bg-[#FFFDF8] text-[#111111] hover:bg-[#FF4F00] hover:text-[#FFFDF8]"
                 >
                   <X className="h-4 w-4" aria-hidden="true" />

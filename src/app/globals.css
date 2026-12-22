@@ -20,6 +20,11 @@
   color-scheme: light;
 }
 
+::selection {
+  background-color: #b8f229;
+  color: #111111;
+}
+
 html,
 body {
   background-color: #f4f1ea;
@@ -27,20 +32,20 @@ body {
 }
 
 body {
-  background-image: radial-gradient(rgba(17, 17, 17, 0.14) 1px, transparent 1px);
-  background-size: 18px 18px;
+  background-image: radial-gradient(rgba(17, 17, 17, 0.16) 1px, transparent 1px);
+  background-size: 16px 16px;
 }
 
 .brutal-card {
   background-color: #fffdf8;
   border: 2px solid #111111;
-  box-shadow: 4px 4px 0px #111111;
+  box-shadow: 5px 5px 0px #111111;
 }
 
 .brutal-card-sm {
   background-color: #fffdf8;
   border: 2px solid #111111;
-  box-shadow: 2px 2px 0px #111111;
+  box-shadow: 3px 3px 0px #111111;
 }
 
 .brutal-btn {
@@ -97,6 +102,39 @@ body {
   );
 }
 
+.stamp-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  border: 2px solid #111111;
+  padding: 0.125rem 0.45rem;
+  font-family: var(--font-jetbrains-mono), "JetBrains Mono", ui-monospace, monospace;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  box-shadow: 2px 2px 0px #111111;
+  pointer-events: none;
+  user-select: none;
+}
+
+.stamp-disrupted {
+  background-color: #e11d48;
+  color: #fffdf8;
+  transform: rotate(-4deg);
+  outline: 1px solid #e11d48;
+  outline-offset: 1px;
+}
+
+.stamp-rescued {
+  background-color: #b8f229;
+  color: #111111;
+  transform: rotate(-3deg);
+  outline: 1px solid #111111;
+  outline-offset: 1px;
+}
+
 .receipt-edge-top {
   background-image:
     linear-gradient(135deg, #f4f1ea 50%, transparent 50%),
@@ -104,4 +142,61 @@ body {
   background-size: 12px 12px;
   background-repeat: repeat-x;
   background-position: top left;
+}
+
+@media print {
+  @page {
+    margin: 14mm;
+  }
+
+  html,
+  body {
+    background: #ffffff !important;
+    background-image: none !important;
+    color: #000000 !important;
+    height: auto !important;
+    overflow: visible !important;
+  }
+
+  body * {
+    visibility: hidden;
+  }
+
+  .no-print,
+  .no-print * {
+    display: none !important;
+    visibility: hidden !important;
+  }
+
+  .print-circular-root,
+  .print-circular-root * {
+    visibility: visible !important;
+  }
+
+  .print-circular-root {
+    position: absolute !important;
+    left: 0 !important;
+    top: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 2px solid #000000 !important;
+    background: #ffffff !important;
+    box-shadow: none !important;
+    color: #000000 !important;
+    break-inside: avoid;
+  }
+
+  .print-circular-root table {
+    width: 100% !important;
+    border-collapse: collapse !important;
+  }
+
+  .print-circular-root th,
+  .print-circular-root td {
+    border: 1px solid #000000 !important;
+    color: #000000 !important;
+    background: #ffffff !important;
+  }
 }
