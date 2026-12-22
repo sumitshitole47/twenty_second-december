@@ -5,6 +5,7 @@ import { MotionConfig } from "framer-motion";
 import {
   createInitialState,
   PERIODS,
+  type Disruption,
   type PatchType,
   type Period,
   type SlotPatch,
@@ -21,6 +22,10 @@ import { TimetableGrid } from "./TimetableGrid";
 import { ReasoningPanel } from "./ReasoningPanel";
 import { NoticeSlip } from "./NoticeSlip";
 import { ResourceMatrix, type ResourceHighlight } from "./ResourceMatrix";
+import {
+  StressTestPanel,
+  type StressTestBaseMode,
+} from "./StressTestPanel";
 import {
   ALREADY_RECORDED_MESSAGE,
   areAllDisruptionsRecorded,
@@ -137,6 +142,7 @@ export function ClassRescueApp() {
   const [viewBaseline, setViewBaseline] = useState(false);
   const [highlightedResource, setHighlightedResource] =
     useState<ResourceHighlight | null>(null);
+  const [stressTestOpen, setStressTestOpen] = useState(false);
 
   const verification = useMemo(
     () => verifyZeroClashes(timetableState.timetable, timetableState.unavailable),
@@ -147,20 +153,27 @@ export function ClassRescueApp() {
     commandLog.length > 0 ? commandLog[commandLog.length - 1] : null;
 
   const computePlan = useCallback(
-    (rawMessage: string, parsed: ParseResult): PreviewPlan | null => {
+    (
+      rawMessage: string,
+      parsed: ParseResult,
+      baseOverride?: { state: TimetableState; commandCount: number }
+    ): PreviewPlan | null => {
       const disruptions = parsed.disruptions ?? [];
       if (disruptions.length === 0) return null;
 
+      const baseState = baseOverride?.state ?? timetableState;
+      const baseCommandCount = baseOverride?.commandCount ?? commandLog.length;
+
       const beforeById = new Map(
-        timetableState.timetable.map((slot) => [slot.id, slot])
+        baseState.timetable.map((slot) => [slot.id, slot])
       );
       const previouslyChangedIds = new Set(
-        timetableState.timetable
+        baseState.timetable
           .filter((slot) => slot.status !== "scheduled")
           .map((slot) => slot.id)
       );
 
-      let runningState = timetableState;
+      let runningState = baseState;
       const touchedIds = new Set<string>();
       const touchedMeta = new Map<
         string,
@@ -247,7 +260,7 @@ export function ClassRescueApp() {
 
       const combinedNotice = formatCombinedNotice(changes, nextVerification);
       const entry: CommandLogEntry = {
-        id: `cmd-${commandLog.length + 1}-${disruptions.length}`,
+        id: `cmd-${baseCommandCount + 1}-${disruptions.length}`,
         rawMessage,
         parserMode: parsed.parserMode,
         fallbackReason: parsed.fallbackReason,
@@ -475,6 +488,85 @@ export function ClassRescueApp() {
     setViewBaseline(false);
   }, [undoStack]);
 
+  const handleLoadStressScenario = useCallback(
+    (disruption: Disruption, baseMode: StressTestBaseMode) => {
+      const summary = `${disruption.entityName} unavailable (${disruption.affectedPeriods.join(", ")})`;
+      const parsed: ParseResult = {
+        status: "parsed",
+        parserMode: "local-fallback",
+        fallbackReason: "Loaded from Stress Test Heatmap",
+        disruptions: [
+          {
+            ...disruption,
+            affectedPeriods: [...disruption.affectedPeriods],
+            summary,
+          },
+        ],
+      };
+
+      setStressTestOpen(false);
+      setPreviewPlan(null);
+      setClarificationQuestion(null);
+      setClarificationAttempt(0);
+      setAmbiguousOriginalMessage(null);
+      setLastWasAmbiguous(false);
+      setErrorMessage(null);
+      setViewBaseline(false);
+      setHighlightedResource(null);
+      setInputValue("");
+
+      if (baseMode === "baseline") {
+        const freshBaseline = createInitialState();
+        const plan = computePlan(disruption.rawMessage, parsed, {
+          state: freshBaseline,
+          commandCount: 0,
+        });
+        if (!plan) return;
+
+        const baselineSnapshot: UndoSnapshot = {
+          state: freshBaseline,
+          commandLog: [],
+          latestNotice: "",
+          parserMode: null,
+          fallbackReason: undefined,
+          latestChanges: [],
+          latestDisruptionCount: 0,
+        };
+
+        setUndoStack([baselineSnapshot]);
+        setTimetableState(plan.proposedState);
+        setCommandLog([plan.entry]);
+        setLatestNotice(plan.notice);
+        setLatestChanges(plan.changes);
+        setLatestDisruptionCount(plan.entry.disruptions.length);
+        setParserMode(plan.parsed.parserMode);
+        setFallbackReason(plan.parsed.fallbackReason);
+        setInfoMessage(
+          `Loaded stress test scenario from Baseline: ${disruption.entityName} full-day failure.`
+        );
+        return;
+      }
+
+      if (
+        areAllDisruptionsRecorded(
+          timetableState.unavailable,
+          parsed.disruptions ?? []
+        )
+      ) {
+        setInfoMessage(ALREADY_RECORDED_MESSAGE);
+        return;
+      }
+
+      const plan = computePlan(disruption.rawMessage, parsed);
+      if (!plan) return;
+      commitPlan(plan);
+      setInfoMessage(
+        `Loaded stress test scenario on Current State: ${disruption.entityName} full-day failure.`
+      );
+    },
+    [commitPlan, computePlan, timetableState.unavailable]
+  );
+
   const handleReset = useCallback(() => {
     setTimetableState(createInitialState());
     setUndoStack([]);
@@ -505,6 +597,7 @@ export function ClassRescueApp() {
           fallbackReason={fallbackReason}
           verification={verification}
           canUndo={undoStack.length > 0}
+          onOpenStressTest={() => setStressTestOpen(true)}
           onUndo={handleUndo}
           onReset={handleReset}
         />
@@ -569,6 +662,13 @@ export function ClassRescueApp() {
             </div>
           </div>
         </main>
+
+        <StressTestPanel
+          isOpen={stressTestOpen}
+          currentState={timetableState}
+          onClose={() => setStressTestOpen(false)}
+          onLoadScenario={handleLoadStressScenario}
+        />
       </div>
     </MotionConfig>
   );

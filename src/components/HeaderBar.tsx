@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { HelpCircle, RotateCcw, Undo2, X } from "lucide-react";
+import { HelpCircle, RotateCcw, Undo2, X, Zap } from "lucide-react";
 import type { ClashVerificationResult } from "@/lib/solver";
 import type { ParserMode } from "@/lib/fallbackParser";
 import { RUBRIC_ITEMS } from "./types";
@@ -13,6 +13,7 @@ interface HeaderBarProps {
   fallbackReason?: string;
   verification: ClashVerificationResult;
   canUndo: boolean;
+  onOpenStressTest: () => void;
   onUndo: () => void;
   onReset: () => void;
 }
@@ -59,6 +60,7 @@ export function HeaderBar({
   fallbackReason,
   verification,
   canUndo,
+  onOpenStressTest,
   onUndo,
   onReset,
 }: HeaderBarProps) {
@@ -162,8 +164,17 @@ export function HeaderBar({
               </span>
             </div>
 
-            {/* Right: How To Test, Undo Last, Reset Board */}
+            {/* Right: Stress Test, How To Test, Undo Last, Reset Board */}
             <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={onOpenStressTest}
+                className="brutal-btn-sm inline-flex items-center gap-1.5 bg-[#B8F229] px-2.5 py-1.5 font-mono text-[11px] font-bold uppercase text-[#111111] hover:bg-[#FF4F00] hover:text-[#FFFDF8] sm:text-xs"
+              >
+                <Zap className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>[⚡ STRESS TEST]</span>
+              </button>
+
               <button
                 type="button"
                 onClick={() => setRubricOpen(true)}
