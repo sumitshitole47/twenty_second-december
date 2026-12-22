@@ -1,0 +1,17 @@
+.env*
+node_modules
+.next
+.git
+scripts
+*.log
+*.tsbuildinfo
+k8s
+docker-compose.yml
+Dockerfile
+.dockerignore
+README.md
+AGENTS.md
+.DS_Store
+*.pem
+coverage
+.vercel

@@ -1,0 +1,37 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: jspm-hackathon
+  labels:
+    app: jspm-hackathon
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: jspm-hackathon
+  template:
+    metadata:
+      labels:
+        app: jspm-hackathon
+    spec:
+      containers:
+        - name: jspm-hackathon
+          image: ghcr.io/your-org/jspm-hackathon:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 3000
+          env:
+            - name: NODE_ENV
+              value: production
+            - name: HOSTNAME
+              value: "0.0.0.0"
+            - name: PORT
+              value: "3000"
+            - name: GEMINI_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: jspm-hackathon-secrets
+                  key: GEMINI_API_KEY
+            - name: GEMINI_MODEL
+              value: gemini-3.5-flash-lite
