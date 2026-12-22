@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Check, Copy, Send } from "lucide-react";
 
 interface NoticeSlipProps {
@@ -9,19 +9,38 @@ interface NoticeSlipProps {
 
 export function NoticeSlip({ notice }: NoticeSlipProps) {
   const [copied, setCopied] = useState(false);
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) {
+        clearTimeout(copyTimerRef.current);
+      }
+    };
+  }, []);
 
   const hasNotice = notice.trim().length > 0;
   const whatsappUrl = hasNotice
     ? `https://wa.me/?text=${encodeURIComponent(notice)}`
     : undefined;
 
+  function markCopied() {
+    setCopied(true);
+    if (copyTimerRef.current !== null) {
+      clearTimeout(copyTimerRef.current);
+    }
+    copyTimerRef.current = setTimeout(() => {
+      setCopied(false);
+      copyTimerRef.current = null;
+    }, 2000);
+  }
+
   async function handleCopy() {
     if (!hasNotice) return;
 
     try {
       await navigator.clipboard.writeText(notice);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
+      markCopied();
     } catch {
       const textarea = document.createElement("textarea");
       textarea.value = notice;
@@ -32,8 +51,7 @@ export function NoticeSlip({ notice }: NoticeSlipProps) {
       textarea.select();
       try {
         document.execCommand("copy");
-        setCopied(true);
-        setTimeout(() => setCopied(false), 2000);
+        markCopied();
       } finally {
         document.body.removeChild(textarea);
       }

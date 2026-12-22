@@ -11,8 +11,11 @@ import { resolveDisruption, verifyZeroClashes } from "@/lib/solver";
 import type { ParseResult, ParserMode } from "@/lib/fallbackParser";
 import { HeaderBar } from "./HeaderBar";
 import { CommandBar } from "./CommandBar";
+import { DisruptionRail } from "./DisruptionRail";
 import { TimetableGrid } from "./TimetableGrid";
+import { ReasoningPanel } from "./ReasoningPanel";
 import { NoticeSlip } from "./NoticeSlip";
+import { ResourceMatrix } from "./ResourceMatrix";
 import {
   formatCombinedNotice,
   type CommandLogEntry,
@@ -98,6 +101,7 @@ export function ClassRescueApp() {
   const [clarificationQuestion, setClarificationQuestion] = useState<
     string | null
   >(null);
+  const [clarificationAttempt, setClarificationAttempt] = useState(0);
   const [ambiguousOriginalMessage, setAmbiguousOriginalMessage] = useState<
     string | null
   >(null);
@@ -108,6 +112,9 @@ export function ClassRescueApp() {
     () => verifyZeroClashes(timetableState.timetable, timetableState.unavailable),
     [timetableState.timetable, timetableState.unavailable]
   );
+
+  const latestCommand =
+    commandLog.length > 0 ? commandLog[commandLog.length - 1] : null;
 
   const applyParsedDisruptions = useCallback(
     (rawMessage: string, parsed: ParseResult) => {
@@ -214,6 +221,7 @@ export function ClassRescueApp() {
       setParserMode(parsed.parserMode);
       setFallbackReason(parsed.fallbackReason);
       setClarificationQuestion(null);
+      setClarificationAttempt(0);
       setAmbiguousOriginalMessage(null);
       setLastWasAmbiguous(false);
       setErrorMessage(null);
@@ -282,6 +290,7 @@ export function ClassRescueApp() {
             retryResult.clarificationQuestion ??
               "Could you clarify which teacher, room, or lab and which period(s)?"
           );
+          setClarificationAttempt((prev) => prev + 1);
           setLastWasAmbiguous(true);
           return;
         }
@@ -290,6 +299,7 @@ export function ClassRescueApp() {
           firstResult.clarificationQuestion ??
             "Could you clarify which teacher, room, or lab and which period(s)?"
         );
+        setClarificationAttempt((prev) => prev + 1);
         setAmbiguousOriginalMessage(trimmed);
         setLastWasAmbiguous(true);
       } finally {
@@ -329,6 +339,7 @@ export function ClassRescueApp() {
     setLatestDisruptionCount(previous.latestDisruptionCount);
     setErrorMessage(null);
     setClarificationQuestion(null);
+    setClarificationAttempt(0);
     setAmbiguousOriginalMessage(null);
     setLastWasAmbiguous(false);
     setViewBaseline(false);
@@ -345,6 +356,7 @@ export function ClassRescueApp() {
     setFallbackReason(undefined);
     setErrorMessage(null);
     setClarificationQuestion(null);
+    setClarificationAttempt(0);
     setAmbiguousOriginalMessage(null);
     setLastWasAmbiguous(false);
     setViewBaseline(false);
@@ -372,14 +384,18 @@ export function ClassRescueApp() {
             onScenarioClick={handleScenarioClick}
             isLoading={isLoading}
             clarificationQuestion={clarificationQuestion}
+            clarificationAttempt={clarificationAttempt}
             onDismissClarification={() => {
               setClarificationQuestion(null);
+              setClarificationAttempt(0);
               setAmbiguousOriginalMessage(null);
               setLastWasAmbiguous(false);
             }}
             errorMessage={errorMessage}
             onDismissError={() => setErrorMessage(null)}
           />
+
+          <DisruptionRail history={timetableState.history} />
 
           {/* Responsive 12-col Desktop Dispatch Layout */}
           <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:items-start">
@@ -392,7 +408,13 @@ export function ClassRescueApp() {
             </div>
 
             <div className="space-y-5 lg:col-span-4">
+              <ReasoningPanel
+                latestCommand={latestCommand}
+                commandLog={commandLog}
+                timetable={timetableState.timetable}
+              />
               <NoticeSlip notice={latestNotice} />
+              <ResourceMatrix state={timetableState} />
             </div>
           </div>
         </main>

@@ -216,7 +216,6 @@ export async function POST(request: Request): Promise<Response> {
         responseMimeType: "application/json",
         responseSchema: DISRUPTION_RESPONSE_SCHEMA,
         abortSignal: controller.signal,
-        httpOptions: { timeout: GEMINI_TIMEOUT_MS },
       },
     });
 

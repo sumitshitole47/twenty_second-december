@@ -3,7 +3,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    image: jspm-hackathon:latest
+    image: classrescue:latest
     ports:
       - "3000:3000"
     environment:

@@ -1,22 +1,22 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: jspm-hackathon
+  name: classrescue
   labels:
-    app: jspm-hackathon
+    app: classrescue
 spec:
   replicas: 1
   selector:
     matchLabels:
-      app: jspm-hackathon
+      app: classrescue
   template:
     metadata:
       labels:
-        app: jspm-hackathon
+        app: classrescue
     spec:
       containers:
-        - name: jspm-hackathon
-          image: ghcr.io/your-org/jspm-hackathon:latest
+        - name: classrescue
+          image: ghcr.io/sumitshitole47/classrescue:latest
           imagePullPolicy: IfNotPresent
           ports:
             - name: http
@@ -31,7 +31,30 @@ spec:
             - name: GEMINI_API_KEY
               valueFrom:
                 secretKeyRef:
-                  name: jspm-hackathon-secrets
+                  name: classrescue-secrets
                   key: GEMINI_API_KEY
             - name: GEMINI_MODEL
               value: gemini-3.5-flash-lite
+          readinessProbe:
+            httpGet:
+              path: /api/health
+              port: 3000
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /api/health
+              port: 3000
+            initialDelaySeconds: 15
+            periodSeconds: 20
+            timeoutSeconds: 3
+            failureThreshold: 3
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "128Mi"
+            limits:
+              cpu: "500m"
+              memory: "512Mi"
