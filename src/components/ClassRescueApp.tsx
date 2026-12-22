@@ -1,0 +1,402 @@
+"use client";
+
+import { useCallback, useMemo, useState } from "react";
+import { MotionConfig } from "framer-motion";
+import {
+  createInitialState,
+  type PatchType,
+  type TimetableState,
+} from "@/lib/data";
+import { resolveDisruption, verifyZeroClashes } from "@/lib/solver";
+import type { ParseResult, ParserMode } from "@/lib/fallbackParser";
+import { HeaderBar } from "./HeaderBar";
+import { CommandBar } from "./CommandBar";
+import { TimetableGrid } from "./TimetableGrid";
+import { NoticeSlip } from "./NoticeSlip";
+import {
+  formatCombinedNotice,
+  type CommandLogEntry,
+  type QuickScenario,
+  type SlotChangeRecord,
+  type UndoSnapshot,
+} from "./types";
+
+function isParseResult(value: unknown): value is ParseResult {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    return false;
+  }
+  const obj = value as Record<string, unknown>;
+  if (obj.status !== "parsed" && obj.status !== "ambiguous") return false;
+  if (obj.parserMode !== "gemini" && obj.parserMode !== "local-fallback") {
+    return false;
+  }
+  if (obj.status === "parsed" && !Array.isArray(obj.disruptions)) return false;
+  return true;
+}
+
+async function postDisrupt(
+  message: string
+): Promise<{ ok: true; data: ParseResult } | { ok: false; error: string }> {
+  try {
+    const response = await fetch("/api/disrupt", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ message }),
+    });
+
+    if (!response.ok) {
+      let detail = `Server returned HTTP ${response.status}.`;
+      try {
+        const errBody = (await response.json()) as { error?: unknown };
+        if (typeof errBody.error === "string" && errBody.error.trim().length > 0) {
+          detail = `${errBody.error} (HTTP ${response.status})`;
+        }
+      } catch {
+        // Keep HTTP status message when response body is not JSON.
+      }
+      return { ok: false, error: detail };
+    }
+
+    const payload: unknown = await response.json();
+    if (!isParseResult(payload)) {
+      return {
+        ok: false,
+        error: "Server returned an unexpected response format.",
+      };
+    }
+
+    return { ok: true, data: payload };
+  } catch (error) {
+    const reason =
+      error instanceof Error && error.message
+        ? error.message
+        : "Network connection failed.";
+    return {
+      ok: false,
+      error: `Unable to reach /api/disrupt: ${reason}`,
+    };
+  }
+}
+
+export function ClassRescueApp() {
+  const [timetableState, setTimetableState] = useState<TimetableState>(() =>
+    createInitialState()
+  );
+  const [undoStack, setUndoStack] = useState<UndoSnapshot[]>([]);
+  const [commandLog, setCommandLog] = useState<CommandLogEntry[]>([]);
+  const [latestNotice, setLatestNotice] = useState("");
+  const [latestChanges, setLatestChanges] = useState<SlotChangeRecord[]>([]);
+  const [latestDisruptionCount, setLatestDisruptionCount] = useState(0);
+  const [parserMode, setParserMode] = useState<ParserMode | null>(null);
+  const [fallbackReason, setFallbackReason] = useState<string | undefined>(
+    undefined
+  );
+
+  const [inputValue, setInputValue] = useState("");
+  const [isLoading, setIsLoading] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [clarificationQuestion, setClarificationQuestion] = useState<
+    string | null
+  >(null);
+  const [ambiguousOriginalMessage, setAmbiguousOriginalMessage] = useState<
+    string | null
+  >(null);
+  const [lastWasAmbiguous, setLastWasAmbiguous] = useState(false);
+  const [viewBaseline, setViewBaseline] = useState(false);
+
+  const verification = useMemo(
+    () => verifyZeroClashes(timetableState.timetable, timetableState.unavailable),
+    [timetableState.timetable, timetableState.unavailable]
+  );
+
+  const applyParsedDisruptions = useCallback(
+    (rawMessage: string, parsed: ParseResult) => {
+      const disruptions = parsed.disruptions ?? [];
+      if (disruptions.length === 0) return;
+
+      // Capture ONE Undo snapshot before applying all items in this command.
+      const snapshot: UndoSnapshot = {
+        state: timetableState,
+        commandLog,
+        latestNotice,
+        parserMode,
+        fallbackReason,
+        latestChanges,
+        latestDisruptionCount,
+      };
+
+      const beforeById = new Map(
+        timetableState.timetable.map((slot) => [slot.id, slot])
+      );
+      const previouslyChangedIds = new Set(
+        timetableState.timetable
+          .filter((slot) => slot.status !== "scheduled")
+          .map((slot) => slot.id)
+      );
+
+      let runningState = timetableState;
+      const touchedIds = new Set<string>();
+      const touchedMeta = new Map<
+        string,
+        { patchType: PatchType; reason: string }
+      >();
+
+      for (const disruption of disruptions) {
+        const result = resolveDisruption(runningState, disruption);
+        runningState = result.state;
+        for (const patch of result.patches) {
+          touchedIds.add(patch.slotId);
+          touchedMeta.set(patch.slotId, {
+            patchType: patch.patchType,
+            reason: patch.reason,
+          });
+        }
+      }
+
+      const nextVerification = verifyZeroClashes(
+        runningState.timetable,
+        runningState.unavailable
+      );
+
+      const changes: SlotChangeRecord[] = [];
+      for (const afterSlot of runningState.timetable) {
+        if (!touchedIds.has(afterSlot.id)) continue;
+        const beforeSlot = beforeById.get(afterSlot.id);
+        const meta = touchedMeta.get(afterSlot.id);
+        if (!beforeSlot || !meta) continue;
+
+        changes.push({
+          slotId: afterSlot.id,
+          className: afterSlot.className,
+          subject: afterSlot.subject,
+          isLab: afterSlot.isLab,
+          patchType: afterSlot.patchType ?? meta.patchType,
+          previousPeriod: beforeSlot.period,
+          previousFaculty: beforeSlot.faculty,
+          previousRoom: beforeSlot.room,
+          newPeriod: afterSlot.period,
+          newFaculty: afterSlot.faculty,
+          newRoom: afterSlot.room,
+          reason: meta.reason,
+          repairStatus: previouslyChangedIds.has(afterSlot.id)
+            ? "repaired"
+            : "new",
+        });
+      }
+
+      const repairedSlotIds = [...previouslyChangedIds].filter((id) =>
+        touchedIds.has(id)
+      );
+      const preservedSlotIds = [...previouslyChangedIds].filter(
+        (id) => !touchedIds.has(id)
+      );
+
+      const combinedNotice = formatCombinedNotice(changes, nextVerification);
+      const entry: CommandLogEntry = {
+        id: `cmd-${commandLog.length + 1}-${disruptions.length}`,
+        rawMessage,
+        parserMode: parsed.parserMode,
+        fallbackReason: parsed.fallbackReason,
+        disruptions,
+        changes,
+        preservedSlotIds,
+        repairedSlotIds,
+        timestamp: new Date().toISOString(),
+        notice: combinedNotice,
+      };
+
+      setUndoStack((prev) => [...prev, snapshot]);
+      setTimetableState(runningState);
+      setCommandLog((prev) => [...prev, entry]);
+      setLatestNotice(combinedNotice);
+      setLatestChanges(changes);
+      setLatestDisruptionCount(disruptions.length);
+      setParserMode(parsed.parserMode);
+      setFallbackReason(parsed.fallbackReason);
+      setClarificationQuestion(null);
+      setAmbiguousOriginalMessage(null);
+      setLastWasAmbiguous(false);
+      setErrorMessage(null);
+      setViewBaseline(false);
+      setInputValue("");
+    },
+    [
+      commandLog,
+      fallbackReason,
+      latestChanges,
+      latestDisruptionCount,
+      latestNotice,
+      parserMode,
+      timetableState,
+    ]
+  );
+
+  const dispatchMessage = useCallback(
+    async (rawText: string, options?: { fresh?: boolean }) => {
+      const trimmed = rawText.trim();
+      if (!trimmed || isLoading) return;
+
+      const isFresh = options?.fresh ?? false;
+      const shouldTryClarificationFollowUp =
+        !isFresh && lastWasAmbiguous && ambiguousOriginalMessage !== null;
+
+      setIsLoading(true);
+      setErrorMessage(null);
+
+      try {
+        // Always send { message } alone first.
+        const firstRes = await postDisrupt(trimmed);
+        if (!firstRes.ok) {
+          setErrorMessage(firstRes.error);
+          return;
+        }
+
+        const firstResult = firstRes.data;
+        setParserMode(firstResult.parserMode);
+        setFallbackReason(firstResult.fallbackReason);
+
+        if (firstResult.status === "parsed") {
+          applyParsedDisruptions(trimmed, firstResult);
+          return;
+        }
+
+        // First attempt was ambiguous.
+        if (shouldTryClarificationFollowUp && ambiguousOriginalMessage) {
+          const combined = `${ambiguousOriginalMessage} ${trimmed}`;
+          const retryRes = await postDisrupt(combined);
+          if (!retryRes.ok) {
+            setErrorMessage(retryRes.error);
+            return;
+          }
+
+          const retryResult = retryRes.data;
+          setParserMode(retryResult.parserMode);
+          setFallbackReason(retryResult.fallbackReason);
+
+          if (retryResult.status === "parsed") {
+            applyParsedDisruptions(combined, retryResult);
+            return;
+          }
+
+          setClarificationQuestion(
+            retryResult.clarificationQuestion ??
+              "Could you clarify which teacher, room, or lab and which period(s)?"
+          );
+          setLastWasAmbiguous(true);
+          return;
+        }
+
+        setClarificationQuestion(
+          firstResult.clarificationQuestion ??
+            "Could you clarify which teacher, room, or lab and which period(s)?"
+        );
+        setAmbiguousOriginalMessage(trimmed);
+        setLastWasAmbiguous(true);
+      } finally {
+        setIsLoading(false);
+      }
+    },
+    [
+      ambiguousOriginalMessage,
+      applyParsedDisruptions,
+      isLoading,
+      lastWasAmbiguous,
+    ]
+  );
+
+  const handleSubmit = useCallback(() => {
+    void dispatchMessage(inputValue, { fresh: false });
+  }, [dispatchMessage, inputValue]);
+
+  const handleScenarioClick = useCallback(
+    (scenario: QuickScenario) => {
+      setInputValue(scenario.prompt);
+      void dispatchMessage(scenario.prompt, { fresh: true });
+    },
+    [dispatchMessage]
+  );
+
+  const handleUndo = useCallback(() => {
+    if (undoStack.length === 0) return;
+    const previous = undoStack[undoStack.length - 1];
+    setUndoStack((prev) => prev.slice(0, -1));
+    setTimetableState(previous.state);
+    setCommandLog(previous.commandLog);
+    setLatestNotice(previous.latestNotice);
+    setParserMode(previous.parserMode);
+    setFallbackReason(previous.fallbackReason);
+    setLatestChanges(previous.latestChanges);
+    setLatestDisruptionCount(previous.latestDisruptionCount);
+    setErrorMessage(null);
+    setClarificationQuestion(null);
+    setAmbiguousOriginalMessage(null);
+    setLastWasAmbiguous(false);
+    setViewBaseline(false);
+  }, [undoStack]);
+
+  const handleReset = useCallback(() => {
+    setTimetableState(createInitialState());
+    setUndoStack([]);
+    setCommandLog([]);
+    setLatestNotice("");
+    setLatestChanges([]);
+    setLatestDisruptionCount(0);
+    setParserMode(null);
+    setFallbackReason(undefined);
+    setErrorMessage(null);
+    setClarificationQuestion(null);
+    setAmbiguousOriginalMessage(null);
+    setLastWasAmbiguous(false);
+    setViewBaseline(false);
+    setInputValue("");
+  }, []);
+
+  return (
+    <MotionConfig reducedMotion="user">
+      <div className="flex min-h-screen flex-col">
+        <HeaderBar
+          activeDisruptionCount={timetableState.history.length}
+          parserMode={parserMode}
+          fallbackReason={fallbackReason}
+          verification={verification}
+          canUndo={undoStack.length > 0}
+          onUndo={handleUndo}
+          onReset={handleReset}
+        />
+
+        <main className="mx-auto w-full max-w-7xl flex-1 space-y-5 px-4 py-5 sm:px-6 sm:py-6">
+          <CommandBar
+            inputValue={inputValue}
+            onInputChange={setInputValue}
+            onSubmit={handleSubmit}
+            onScenarioClick={handleScenarioClick}
+            isLoading={isLoading}
+            clarificationQuestion={clarificationQuestion}
+            onDismissClarification={() => {
+              setClarificationQuestion(null);
+              setAmbiguousOriginalMessage(null);
+              setLastWasAmbiguous(false);
+            }}
+            errorMessage={errorMessage}
+            onDismissError={() => setErrorMessage(null)}
+          />
+
+          {/* Responsive 12-col Desktop Dispatch Layout */}
+          <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:items-start">
+            <div className="lg:col-span-8">
+              <TimetableGrid
+                timetable={timetableState.timetable}
+                viewBaseline={viewBaseline}
+                onToggleBaseline={() => setViewBaseline((prev) => !prev)}
+              />
+            </div>
+
+            <div className="space-y-5 lg:col-span-4">
+              <NoticeSlip notice={latestNotice} />
+            </div>
+          </div>
+        </main>
+      </div>
+    </MotionConfig>
+  );
+}

@@ -1,0 +1,468 @@
+"use client";
+
+import { useState } from "react";
+import { AnimatePresence, motion } from "framer-motion";
+import {
+  Activity,
+  AlertOctagon,
+  ArrowLeftRight,
+  ArrowRight,
+  CalendarClock,
+  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  Cpu,
+  FlaskConical,
+  History,
+  RefreshCw,
+  ShieldCheck,
+  Sparkles,
+  Terminal,
+} from "lucide-react";
+import type { TimetableSlot } from "@/lib/data";
+import type {
+  CommandLogEntry,
+  RepairStatus,
+  SlotChangeRecord,
+} from "./types";
+
+interface ReasoningPanelProps {
+  latestCommand: CommandLogEntry | null;
+  commandLog: CommandLogEntry[];
+  timetable: TimetableSlot[];
+}
+
+function getPatchBadgeConfig(patchType: SlotChangeRecord["patchType"]) {
+  if (patchType === "swapped") {
+    return {
+      label: "SWAPPED",
+      className: "bg-[#B8F229] text-[#111111]",
+      rowAccent: "bg-[#FFFDF8]",
+      Icon: ArrowLeftRight,
+    };
+  }
+  if (patchType === "rescheduled") {
+    return {
+      label: "RESCHEDULED",
+      className: "bg-[#DBEAFE] text-[#1D4ED8]",
+      rowAccent: "bg-[#F8FBFF]",
+      Icon: CalendarClock,
+    };
+  }
+  return {
+    label: "UNSOLVABLE",
+    className: "bg-[#E11D48] text-[#FFFDF8]",
+    rowAccent: "bg-[#FFF5F7]",
+    Icon: AlertOctagon,
+  };
+}
+
+function getRepairBadgeConfig(status: RepairStatus) {
+  if (status === "repaired") {
+    return {
+      label: "REPAIRED EARLIER FIX",
+      className: "border-2 border-[#111111] bg-[#FF4F00] text-[#FFFDF8]",
+      Icon: RefreshCw,
+    };
+  }
+  if (status === "preserved") {
+    return {
+      label: "PRESERVED",
+      className: "border border-[#111111] bg-[#B8F229] text-[#111111]",
+      Icon: ShieldCheck,
+    };
+  }
+  return {
+    label: "NEW PATCH",
+    className: "border border-[#111111]/40 bg-[#F4F1EA] text-[#111111]/80",
+    Icon: null,
+  };
+}
+
+function DiffField({
+  label,
+  before,
+  after,
+  unsolvable,
+}: {
+  label: string;
+  before: string;
+  after: string;
+  unsolvable: boolean;
+}) {
+  const changed = !unsolvable && before !== after;
+
+  return (
+    <div
+      className={[
+        "flex flex-wrap items-center gap-1 border px-1.5 py-0.5 font-mono text-[11px]",
+        unsolvable
+          ? "border-[#E11D48]/60 bg-[#FFE4E6]/70 text-[#111111]"
+          : changed
+            ? "border-[#111111] bg-[#111111] text-[#FFFDF8]"
+            : "border-[#111111]/25 bg-[#F4F1EA] text-[#111111]/75",
+      ].join(" ")}
+    >
+      <span
+        className={[
+          "text-[9px] font-bold uppercase tracking-wider",
+          changed ? "text-[#B8F229]" : "text-[#111111]/55",
+        ].join(" ")}
+      >
+        {label}
+      </span>
+      {changed ? (
+        <>
+          <span className="line-through opacity-70">{before}</span>
+          <ArrowRight className="h-2.5 w-2.5 shrink-0 text-[#B8F229]" aria-hidden="true" />
+          <span className="font-bold">{after}</span>
+        </>
+      ) : unsolvable ? (
+        <>
+          <span>{before}</span>
+          <ArrowRight className="h-2.5 w-2.5 shrink-0 text-[#E11D48]" aria-hidden="true" />
+          <span className="font-bold text-[#E11D48]">BLOCKED</span>
+        </>
+      ) : (
+        <span>{after}</span>
+      )}
+    </div>
+  );
+}
+
+export function ReasoningPanel({
+  latestCommand,
+  commandLog,
+  timetable,
+}: ReasoningPanelProps) {
+  const [historyOpen, setHistoryOpen] = useState(false);
+
+  const slotLookup = new Map<string, TimetableSlot>();
+  for (const slot of timetable) {
+    slotLookup.set(slot.id, slot);
+  }
+
+  const totalSteps = commandLog.length;
+  const activeStepNumber = latestCommand
+    ? (() => {
+        const idx = commandLog.findIndex((entry) => entry.id === latestCommand.id);
+        return idx >= 0 ? idx + 1 : totalSteps;
+      })()
+    : 0;
+
+  const priorCommands = latestCommand
+    ? commandLog.filter((entry) => entry.id !== latestCommand.id).slice().reverse()
+    : [];
+
+  return (
+    <section
+      aria-label="Affected classes and reasoning log"
+      className="brutal-card flex flex-col overflow-hidden"
+    >
+      {/* Panel Header */}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-[#111111] bg-[#111111] px-3.5 py-2 text-[#FFFDF8]">
+        <div className="flex items-center gap-2">
+          <Terminal className="h-3.5 w-3.5 shrink-0 text-[#B8F229]" aria-hidden="true" />
+          <h2 className="font-mono text-[11px] font-bold uppercase tracking-wider">
+            Panel A — Affected &amp; Reasoning Log
+          </h2>
+        </div>
+
+        <div className="flex items-center gap-1.5">
+          {latestCommand ? (
+            <>
+              <span className="border border-[#FFFDF8]/40 bg-[#FFFDF8]/10 px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase text-[#FFFDF8]">
+                STEP {String(activeStepNumber).padStart(2, "0")}/{String(totalSteps).padStart(2, "0")}
+              </span>
+              <span
+                title={
+                  latestCommand.parserMode === "gemini"
+                    ? "Parsed via Gemini AI"
+                    : latestCommand.fallbackReason || "Parsed via deterministic local engine"
+                }
+                className={[
+                  "inline-flex items-center gap-1 border border-[#111111] px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase",
+                  latestCommand.parserMode === "gemini"
+                    ? "bg-[#B8F229] text-[#111111]"
+                    : "bg-[#DBEAFE] text-[#1D4ED8]",
+                ].join(" ")}
+              >
+                {latestCommand.parserMode === "gemini" ? (
+                  <Sparkles className="h-2.5 w-2.5" aria-hidden="true" />
+                ) : (
+                  <Cpu className="h-2.5 w-2.5" aria-hidden="true" />
+                )}
+                {latestCommand.parserMode === "gemini" ? "GEMINI AI" : "LOCAL ENGINE"}
+              </span>
+            </>
+          ) : (
+            <span className="inline-flex items-center gap-1 border border-[#B8F229]/60 bg-[#B8F229]/15 px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase text-[#B8F229]">
+              <Activity className="h-2.5 w-2.5" aria-hidden="true" />
+              STANDBY
+            </span>
+          )}
+        </div>
+      </div>
+
+      {/* Body */}
+      <div className="p-3.5">
+        {!latestCommand ? (
+          <div className="border-2 border-dashed border-[#111111]/35 bg-[#F4F1EA] px-3.5 py-5 text-center">
+            <p className="font-mono text-xs font-bold uppercase tracking-[0.14em] text-[#111111]">
+              AWAITING DISPATCH
+            </p>
+            <p className="mt-1.5 font-mono text-[11px] text-[#111111]/70">
+              Baseline {timetable.length} slots scheduled · 0 disruptions active.
+            </p>
+            <p className="mt-1 font-sans text-xs text-[#111111]/60">
+              Run a disruption command above to inspect exact diffs, solver reasons, and preserved patches.
+            </p>
+          </div>
+        ) : (
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={latestCommand.id}
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -4 }}
+              transition={{ duration: 0.2, ease: "easeOut" }}
+              className="space-y-3"
+            >
+              {/* Command Quote Header */}
+              <div className="border-2 border-[#111111] bg-[#F4F1EA] px-3 py-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-[#111111]/60">
+                    DISPATCH #{activeStepNumber}
+                  </span>
+                  <span className="font-mono text-[10px] font-bold uppercase text-[#111111]/60">
+                    {latestCommand.changes.length === 0
+                      ? "0 AFFECTED"
+                      : `${latestCommand.changes.length} ${
+                          latestCommand.changes.length === 1 ? "CLASS" : "CLASSES"
+                        } AFFECTED`}
+                  </span>
+                </div>
+                <p className="mt-1 font-sans text-sm font-semibold leading-snug text-[#111111]">
+                  &ldquo;{latestCommand.rawMessage}&rdquo;
+                </p>
+              </div>
+
+              {/* Preserved Earlier Patches Strip */}
+              {latestCommand.preservedSlotIds.length > 0 && (
+                <div className="flex flex-wrap items-center gap-1.5 border-2 border-[#111111] bg-[#B8F229] px-2.5 py-2">
+                  <span className="inline-flex items-center gap-1 font-mono text-[10px] font-bold uppercase tracking-wider text-[#111111]">
+                    <ShieldCheck className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    PRESERVED:
+                  </span>
+                  {latestCommand.preservedSlotIds.map((slotId) => {
+                    const slot = slotLookup.get(slotId);
+                    const label = slot
+                      ? `${slot.className} ${slot.subject}`
+                      : slotId;
+                    return (
+                      <span
+                        key={slotId}
+                        className="border border-[#111111] bg-[#FFFDF8] px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase text-[#111111]"
+                      >
+                        {label}
+                      </span>
+                    );
+                  })}
+                </div>
+              )}
+
+              {/* Changes List or No-Op Card */}
+              {latestCommand.changes.length === 0 ? (
+                <div className="flex items-start gap-2.5 border-2 border-[#111111] bg-[#B8F229]/25 px-3 py-3">
+                  <CheckCircle2
+                    className="mt-0.5 h-4 w-4 shrink-0 text-[#111111]"
+                    aria-hidden="true"
+                  />
+                  <div>
+                    <p className="font-mono text-xs font-bold uppercase tracking-wider text-[#111111]">
+                      NO CLASSES AFFECTED
+                    </p>
+                    <p className="mt-0.5 font-sans text-xs text-[#111111]/80">
+                      All scheduled classes remained valid with zero conflicts; no patches were required.
+                    </p>
+                  </div>
+                </div>
+              ) : (
+                <ul className="space-y-2.5">
+                  {latestCommand.changes.map((change, index) => {
+                    const patchMeta = getPatchBadgeConfig(change.patchType);
+                    const repairMeta = getRepairBadgeConfig(change.repairStatus);
+                    const PatchIcon = patchMeta.Icon;
+                    const RepairIcon = repairMeta.Icon;
+                    const isUnsolvable = change.patchType === "unsolvable";
+
+                    return (
+                      <motion.li
+                        key={`${latestCommand.id}-${change.slotId}`}
+                        initial={{ opacity: 0, y: 6 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{
+                          duration: 0.22,
+                          delay: index * 0.05,
+                          ease: "easeOut",
+                        }}
+                        className={[
+                          "border-2 border-[#111111] shadow-[2px_2px_0px_#111111] overflow-hidden",
+                          isUnsolvable ? "hazard-stripe pl-[6px]" : "",
+                        ].join(" ")}
+                      >
+                        <div
+                          className={[
+                            "p-2.5",
+                            patchMeta.rowAccent,
+                            isUnsolvable ? "border-l-2 border-[#111111]" : "",
+                          ].join(" ")}
+                        >
+                          {/* Row Header: Class + Subject + Badges */}
+                          <div className="flex flex-wrap items-center justify-between gap-1.5">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="border border-[#111111] bg-[#111111] px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase text-[#FFFDF8]">
+                                {change.className}
+                              </span>
+                              <span className="font-sans text-sm font-bold text-[#111111]">
+                                {change.subject}
+                              </span>
+                              {change.isLab && (
+                                <span className="inline-flex items-center gap-0.5 border border-[#111111] bg-[#F4F1EA] px-1 py-0.5 font-mono text-[9px] font-bold uppercase text-[#111111]">
+                                  <FlaskConical className="h-2.5 w-2.5" aria-hidden="true" />
+                                  LAB
+                                </span>
+                              )}
+                            </div>
+
+                            <div className="flex flex-wrap items-center gap-1">
+                              <span
+                                className={[
+                                  "inline-flex items-center gap-1 border border-[#111111] px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase",
+                                  patchMeta.className,
+                                ].join(" ")}
+                              >
+                                <PatchIcon className="h-2.5 w-2.5" aria-hidden="true" />
+                                {patchMeta.label}
+                              </span>
+                              <span
+                                className={[
+                                  "inline-flex items-center gap-1 px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase",
+                                  repairMeta.className,
+                                ].join(" ")}
+                              >
+                                {RepairIcon && (
+                                  <RepairIcon className="h-2.5 w-2.5" aria-hidden="true" />
+                                )}
+                                {repairMeta.label}
+                              </span>
+                            </div>
+                          </div>
+
+                          {/* Exact Before -> After Diff */}
+                          <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                            <DiffField
+                              label="PERIOD"
+                              before={change.previousPeriod}
+                              after={change.newPeriod}
+                              unsolvable={isUnsolvable}
+                            />
+                            <DiffField
+                              label="FACULTY"
+                              before={change.previousFaculty}
+                              after={change.newFaculty}
+                              unsolvable={isUnsolvable}
+                            />
+                            <DiffField
+                              label="ROOM"
+                              before={change.previousRoom}
+                              after={change.newRoom}
+                              unsolvable={isUnsolvable}
+                            />
+                          </div>
+
+                          {/* Exact Reason String */}
+                          <div
+                            className={[
+                              "mt-2 border-t border-[#111111]/25 pt-1.5 font-mono text-[11px] leading-snug text-[#111111]",
+                              isUnsolvable ? "text-[#111111]" : "text-[#111111]/85",
+                            ].join(" ")}
+                          >
+                            <span
+                              className={[
+                                "font-bold uppercase",
+                                isUnsolvable ? "text-[#E11D48]" : "text-[#111111]",
+                              ].join(" ")}
+                            >
+                              {isUnsolvable ? "BLOCKER: " : "WHY: "}
+                            </span>
+                            {change.reason}
+                          </div>
+                        </div>
+                      </motion.li>
+                    );
+                  })}
+                </ul>
+              )}
+
+              {/* Collapsible Prior Commands History */}
+              {commandLog.length > 1 && (
+                <div className="border-t-2 border-[#111111]/20 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setHistoryOpen((prev) => !prev)}
+                    aria-expanded={historyOpen}
+                    className="flex w-full items-center justify-between gap-2 border border-[#111111] bg-[#F4F1EA] px-2.5 py-1.5 font-mono text-[10px] font-bold uppercase tracking-wider text-[#111111] hover:bg-[#EAE5DA] cursor-pointer"
+                  >
+                    <span className="inline-flex items-center gap-1.5">
+                      <History className="h-3 w-3" aria-hidden="true" />
+                      PRIOR COMMANDS ({priorCommands.length})
+                    </span>
+                    {historyOpen ? (
+                      <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
+                    ) : (
+                      <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+                    )}
+                  </button>
+
+                  <AnimatePresence initial={false}>
+                    {historyOpen && (
+                      <motion.ul
+                        initial={{ opacity: 0, height: 0 }}
+                        animate={{ opacity: 1, height: "auto" }}
+                        exit={{ opacity: 0, height: 0 }}
+                        transition={{ duration: 0.18 }}
+                        className="mt-1.5 max-h-40 space-y-1.5 overflow-y-auto pr-0.5"
+                      >
+                        {priorCommands.map((entry) => {
+                          const entryIndex =
+                            commandLog.findIndex((item) => item.id === entry.id) + 1;
+                          return (
+                            <li
+                              key={entry.id}
+                              className="border border-[#111111]/40 bg-[#FFFDF8] px-2.5 py-1.5 font-mono text-[10px]"
+                            >
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="font-bold text-[#111111]">
+                                  #{entryIndex} &ldquo;{entry.rawMessage}&rdquo;
+                                </span>
+                                <span className="shrink-0 text-[#111111]/60">
+                                  {entry.parserMode === "gemini" ? "GEMINI" : "LOCAL"} ·{" "}
+                                  {entry.changes.length}Δ
+                                </span>
+                              </div>
+                            </li>
+                          );
+                        })}
+                      </motion.ul>
+                    )}
+                  </AnimatePresence>
+                </div>
+              )}
+            </motion.div>
+          </AnimatePresence>
+        )}
+      </div>
+    </section>
+  );
+}

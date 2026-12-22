@@ -1,26 +1,107 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-paper: #f4f1ea;
+  --color-card: #fffdf8;
+  --color-ink: #111111;
+  --color-signal-orange: #ff4f00;
+  --color-acid-lime: #b8f229;
+  --color-electric-cobalt: #1d4ed8;
+  --color-cobalt-tint: #dbeafe;
+  --color-crimson: #e11d48;
+  --color-amber-tint: #fef3c7;
+  --color-amber-ink: #92400e;
+
+  --font-sans: var(--font-space-grotesk), "Space Grotesk", system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), "JetBrains Mono", ui-monospace, monospace;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+:root {
+  color-scheme: light;
+}
+
+html,
+body {
+  background-color: #f4f1ea;
+  color: #111111;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background-image: radial-gradient(rgba(17, 17, 17, 0.14) 1px, transparent 1px);
+  background-size: 18px 18px;
+}
+
+.brutal-card {
+  background-color: #fffdf8;
+  border: 2px solid #111111;
+  box-shadow: 4px 4px 0px #111111;
+}
+
+.brutal-card-sm {
+  background-color: #fffdf8;
+  border: 2px solid #111111;
+  box-shadow: 2px 2px 0px #111111;
+}
+
+.brutal-btn {
+  border: 2px solid #111111;
+  box-shadow: 4px 4px 0px #111111;
+  transition: transform 80ms ease, box-shadow 80ms ease, background-color 120ms ease;
+}
+
+.brutal-btn:hover:not(:disabled) {
+  transform: translate(-1px, -1px);
+  box-shadow: 5px 5px 0px #111111;
+}
+
+.brutal-btn:active:not(:disabled) {
+  transform: translate(2px, 2px);
+  box-shadow: 2px 2px 0px #111111;
+}
+
+.brutal-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  box-shadow: 2px 2px 0px #111111;
+}
+
+.brutal-btn-sm {
+  border: 2px solid #111111;
+  box-shadow: 3px 3px 0px #111111;
+  transition: transform 80ms ease, box-shadow 80ms ease, background-color 120ms ease;
+}
+
+.brutal-btn-sm:hover:not(:disabled) {
+  transform: translate(-1px, -1px);
+  box-shadow: 4px 4px 0px #111111;
+}
+
+.brutal-btn-sm:active:not(:disabled) {
+  transform: translate(2px, 2px);
+  box-shadow: 1px 1px 0px #111111;
+}
+
+.brutal-btn-sm:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  box-shadow: 1px 1px 0px #111111;
+}
+
+.hazard-stripe {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    #e11d48 0px,
+    #e11d48 8px,
+    #fffdf8 8px,
+    #fffdf8 16px
+  );
+}
+
+.receipt-edge-top {
+  background-image:
+    linear-gradient(135deg, #f4f1ea 50%, transparent 50%),
+    linear-gradient(225deg, #f4f1ea 50%, transparent 50%);
+  background-size: 12px 12px;
+  background-repeat: repeat-x;
+  background-position: top left;
 }
