@@ -252,8 +252,30 @@ const UNCERTAINTY_OR_QUESTION_PATTERNS: RegExp[] = [
   /^(?:is|are|was|were|will|would|could|should|can|did|does|do|what|when|where|why|how|which|who)\b/i,
 ];
 
-const OTHER_DAY_PATTERN =
-  /\b(?:tomorrow|yesterday|next\s+week|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/i;
+const MONTH_NAME_PATTERN =
+  "(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)";
+
+const DAY_OF_MONTH_PATTERN = "(?:0?[1-9]|[12]\\d|3[01])(?:st|nd|rd|th)?";
+
+const OTHER_DAY_PATTERNS: RegExp[] = [
+  /\b(?:tomorrow|yesterday|next\s+week|next\s+month|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/i,
+  // Numeric calendar dates (YYYY-MM-DD, YYYY/MM/DD, DD/MM(/YYYY), DD-MM-YY(YY), DD.MM.YY(YY)).
+  // Two-part hyphenated values like 10-11, 11-12, 12-1 are valid timetable periods and must not match.
+  /\b\d{4}[/.-](?:0?[1-9]|1[0-2])[/.-](?:0?[1-9]|[12]\d|3[01])\b/,
+  /\b(?:0?[1-9]|[12]\d|3[01])\/(?:0?[1-9]|1[0-2])(?:\/\d{2,4})?\b/,
+  /\b(?:0?[1-9]|1[0-2])\/(?:0?[1-9]|[12]\d|3[01])(?:\/\d{2,4})?\b/,
+  /\b(?:0?[1-9]|[12]\d|3[01])[-.](?:0?[1-9]|1[0-2])[-.]\d{2,4}\b/,
+  /\b(?:0?[1-9]|1[0-2])[-.](?:0?[1-9]|[12]\d|3[01])[-.]\d{2,4}\b/,
+  // Month-name dates: "25 Dec", "25th of December", "Dec 25", "December 25th".
+  new RegExp(`\\b${DAY_OF_MONTH_PATTERN}(?:\\s+of)?\\s+${MONTH_NAME_PATTERN}\\b`, "i"),
+  new RegExp(`\\b${MONTH_NAME_PATTERN}\\s+${DAY_OF_MONTH_PATTERN}\\b`, "i"),
+];
+
+export const OTHER_DAY_CLARIFICATION = `Only today's timetable can be changed (periods ${PERIODS.join(", ")}). Please submit a disruption for today only.`;
+
+export function mentionsOtherDay(message: string): boolean {
+  return OTHER_DAY_PATTERNS.some((pattern) => pattern.test(message));
+}
 
 const GENERIC_PLACEHOLDER_PATTERNS: RegExp[] = [
   /\b(?:someone|somebody|anyone|anybody|everyone|everybody|no\s+one|nobody|something|somewhere|sometime|somehow)\b/i,
@@ -1014,10 +1036,8 @@ export function parseDisruptionFallback(
     );
   }
 
-  if (OTHER_DAY_PATTERN.test(trimmed)) {
-    return buildAmbiguous(
-      `This schedule only covers today's periods (${PERIODS.join(", ")}). Please confirm if this disruption applies to today and which period(s).`
-    );
+  if (mentionsOtherDay(trimmed)) {
+    return buildAmbiguous(OTHER_DAY_CLARIFICATION);
   }
 
   const preprocessed = preprocessMessage(trimmed);

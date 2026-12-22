@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import {
   deriveKnownResources,
+  mentionsOtherDay,
+  OTHER_DAY_CLARIFICATION,
   parseDisruptionFallback,
   validateGeminiPayload,
   type ParsedDisruption,
@@ -384,6 +386,70 @@ function runTests(): void {
   runCase('"   " (whitespace only) -> ambiguous', () => {
     const res = parseDisruptionFallback("   ", knownTeachers, knownRooms);
     assertAmbiguous(res, "local-fallback", "whitespace message");
+  });
+
+  // Other-day guard tests (Bug 1)
+  console.log("\n-- Other-Day Guard Tests --");
+
+  runCase('mentionsOtherDay rejects tomorrow, yesterday, weekdays, next week/month, and calendar dates', () => {
+    const rejectedInputs = [
+      "Patil sir is on leave tomorrow after 11",
+      "Lab 2 was down yesterday",
+      "Patil sir is on leave Monday after 11",
+      "Joshi is absent on Tuesday at 11-12",
+      "Lab 1 down on Wednesday",
+      "Room 302 booked Thursday 11-12",
+      "Patil sir absent on Friday",
+      "Lab 2 maintenance on Saturday",
+      "Seminar on Sunday",
+      "Patil sir is on leave next week",
+      "Lab 2 down next month",
+      "Patil sir is on leave on 2026-12-25",
+      "Lab 2 is down on 25/12",
+      "Lab 2 is down on 25/12/2026",
+      "Patil sir absent 25-12-2026",
+      "Room 302 booked 25.12.2026",
+      "Patil sir is on leave on 25 Dec",
+      "Lab 2 down on 25th December",
+      "Joshi absent on 5th of May",
+      "Patil sir absent on Dec 25",
+      "Lab 2 closed December 25th",
+      "Room 301 booked on May 5",
+    ];
+    for (const input of rejectedInputs) {
+      assert.equal(mentionsOtherDay(input), true, `Expected mentionsOtherDay=true for "${input}"`);
+      const res = parseDisruptionFallback(input, knownTeachers, knownRooms);
+      const question = assertAmbiguous(res, "local-fallback", input);
+      assert.equal(question, OTHER_DAY_CLARIFICATION);
+      assert.match(question, /only today's timetable can be changed/i);
+    }
+  });
+
+  runCase('mentionsOtherDay allows "today", valid periods, and verb "may"', () => {
+    const allowedInputs = [
+      "Patil sir is on leave today after 11",
+      "Lab 2 PCs are down today",
+      "Patil sir is on leave 10-11",
+      "Joshi is on leave at 11-12",
+      "Deshmukh absent at 12-1",
+      "Room 302 booked 11 to 13",
+      "Patil sir may be absent after 11",
+    ];
+    for (const input of allowedInputs) {
+      assert.equal(mentionsOtherDay(input), false, `Expected mentionsOtherDay=false for "${input}"`);
+    }
+
+    const res = parseDisruptionFallback(
+      "Patil sir is on leave today after 11",
+      knownTeachers,
+      knownRooms
+    );
+    assertParsedDisruptions(
+      res,
+      [{ entityType: "teacher", entityName: "Patil", affectedPeriods: ["11-12", "12-1"] }],
+      "local-fallback",
+      "today still works"
+    );
   });
 
   // validateGeminiPayload tests

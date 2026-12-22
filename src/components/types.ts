@@ -1,9 +1,11 @@
 import {
   INITIAL_TIMETABLE,
+  type Disruption,
   type PatchType,
   type Period,
   type TimetableSlot,
   type TimetableState,
+  type UnavailableConstraints,
 } from "@/lib/data";
 import type { ClashVerificationResult } from "@/lib/solver";
 import type { ParsedDisruption, ParserMode } from "@/lib/fallbackParser";
@@ -219,6 +221,30 @@ export function computeBaselineDiffMap(
   }
 
   return diffMap;
+}
+
+export const ALREADY_RECORDED_MESSAGE = "Already recorded, no change.";
+
+export function areAllDisruptionsRecorded(
+  unavailable: UnavailableConstraints,
+  disruptions: ReadonlyArray<
+    Pick<Disruption, "entityType" | "entityName" | "affectedPeriods">
+  >
+): boolean {
+  if (disruptions.length === 0) return false;
+  return disruptions.every((disruption) => {
+    if (disruption.affectedPeriods.length === 0) return true;
+    const bucket =
+      disruption.entityType === "teacher"
+        ? unavailable.teachers
+        : unavailable.rooms;
+    const target = disruption.entityName.trim().toLowerCase();
+    return disruption.affectedPeriods.every((period) => {
+      const list = bucket[period];
+      if (!list || list.length === 0) return false;
+      return list.some((entry) => entry.trim().toLowerCase() === target);
+    });
+  });
 }
 
 export function formatCombinedNotice(

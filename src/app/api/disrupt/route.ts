@@ -2,6 +2,8 @@ import { GoogleGenAI, Type, type Schema } from "@google/genai";
 import { PERIODS, ROOM_METADATA } from "@/lib/data";
 import {
   deriveKnownResources,
+  mentionsOtherDay,
+  OTHER_DAY_CLARIFICATION,
   parseDisruptionFallback,
   validateGeminiPayload,
   type ParseResult,
@@ -188,6 +190,15 @@ export async function POST(request: Request): Promise<Response> {
       { error: `"message" must be at most ${MAX_MESSAGE_LENGTH} characters.` },
       { status: 400 },
     );
+  }
+
+  if (mentionsOtherDay(message)) {
+    const payload: ParseResult = {
+      status: "ambiguous",
+      parserMode: "local-fallback",
+      clarificationQuestion: OTHER_DAY_CLARIFICATION,
+    };
+    return Response.json(payload);
   }
 
   const { knownTeachers, knownRooms } = deriveKnownResources();

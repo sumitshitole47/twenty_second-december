@@ -9,10 +9,12 @@ import {
 } from "../src/lib/data";
 import {
   deriveKnownResources,
+  OTHER_DAY_CLARIFICATION,
   parseDisruptionFallback,
   type ParsedDisruption,
   type ParseResult,
 } from "../src/lib/fallbackParser";
+import { createJiti } from "jiti";
 import { resolveDisruption, type SolveResult } from "../src/lib/solver";
 
 function loadQuickScenarioPrompts(): string[] {
@@ -338,6 +340,126 @@ async function main(): Promise<void> {
     para8b: parseDisruptionFallback("Patil sir absent after 11", knownTeachers, knownRooms),
   };
   await verifyScenarioResults("Fallback", fallbackResults);
+
+  // 4. Bug 1: /api/disrupt other-day short-circuit (before Gemini)
+  console.log("\n-- Other-Day Guard (Live /api/disrupt before Gemini) --");
+  const otherDayCases = [
+    "Patil sir is on leave tomorrow after 11",
+    "Lab 2 was down yesterday",
+    "Patil sir is on leave on Monday",
+    "Lab 2 is down next week",
+    "Room 302 booked next month",
+    "Patil sir absent on 25 Dec",
+    "Lab 2 down on 2026-12-25",
+    "Room 302 booked on 25/12/2026",
+  ];
+  for (const msg of otherDayCases) {
+    await runCase(`POST /api/disrupt rejects other day "${msg}" before Gemini`, async () => {
+      const res = await postDisrupt(msg);
+      assert.equal(res.status, "ambiguous", `Expected ambiguous, got ${res.status}`);
+      assert.equal(
+        res.parserMode,
+        "local-fallback",
+        `Expected local-fallback (short-circuit before Gemini), got ${res.parserMode}`
+      );
+      assert.equal(res.clarificationQuestion, OTHER_DAY_CLARIFICATION);
+      assert.equal(res.fallbackReason, undefined);
+      assert.ok(!res.disruptions || res.disruptions.length === 0);
+    });
+  }
+
+  // 5. Bug 2: Duplicate-disruption guard (areAllDisruptionsRecorded)
+  console.log("\n-- Duplicate-Disruption Guard (areAllDisruptionsRecorded) --");
+  const jiti = createJiti(__filename, {
+    alias: { "@": path.resolve(__dirname, "../src") },
+  });
+  const typesMod = (await jiti.import("../src/components/types.ts")) as {
+    ALREADY_RECORDED_MESSAGE: string;
+    areAllDisruptionsRecorded: (
+      unavailable: TimetableState["unavailable"],
+      disruptions: ReadonlyArray<
+        Pick<ParsedDisruption, "entityType" | "entityName" | "affectedPeriods">
+      >
+    ) => boolean;
+  };
+  const { areAllDisruptionsRecorded, ALREADY_RECORDED_MESSAGE } = typesMod;
+
+  await runCase("Duplicate guard returns true only when every period is already recorded", () => {
+    assert.equal(ALREADY_RECORDED_MESSAGE, "Already recorded, no change.");
+    const state1 = resolveDisruption(createInitialState(), {
+      entityType: "teacher",
+      entityName: "Patil",
+      affectedPeriods: ["11-12", "12-1"],
+      rawMessage: "Patil sir is on leave after 11",
+    }).state;
+
+    // Exact repeat -> true
+    assert.equal(
+      areAllDisruptionsRecorded(state1.unavailable, [
+        { entityType: "teacher", entityName: "Patil", affectedPeriods: ["11-12", "12-1"] },
+      ]),
+      true
+    );
+    // Strict subset -> true
+    assert.equal(
+      areAllDisruptionsRecorded(state1.unavailable, [
+        { entityType: "teacher", entityName: " patil ", affectedPeriods: ["11-12"] },
+      ]),
+      true
+    );
+    // Adds one new period ("10-11") -> false (must still apply)
+    assert.equal(
+      areAllDisruptionsRecorded(state1.unavailable, [
+        { entityType: "teacher", entityName: "Patil", affectedPeriods: ["10-11", "11-12", "12-1"] },
+      ]),
+      false
+    );
+    // Wrong entity bucket -> false
+    assert.equal(
+      areAllDisruptionsRecorded(state1.unavailable, [
+        { entityType: "room", entityName: "Patil", affectedPeriods: ["11-12"] },
+      ]),
+      false
+    );
+    // Empty disruptions -> false
+    assert.equal(areAllDisruptionsRecorded(state1.unavailable, []), false);
+
+    // Multi-disruption: Lab 2 already recorded, Lab 1 new -> false
+    const state2 = resolveDisruption(state1, {
+      entityType: "lab",
+      entityName: "Lab 2",
+      affectedPeriods: [...PERIODS],
+      rawMessage: "Lab 2 PCs are down today",
+    }).state;
+    assert.equal(
+      areAllDisruptionsRecorded(state2.unavailable, [
+        { entityType: "lab", entityName: "Lab 2", affectedPeriods: [...PERIODS] },
+      ]),
+      true
+    );
+    assert.equal(
+      areAllDisruptionsRecorded(state2.unavailable, [
+        { entityType: "lab", entityName: "Lab 1", affectedPeriods: [...PERIODS] },
+        { entityType: "lab", entityName: "Lab 2", affectedPeriods: [...PERIODS] },
+      ]),
+      false
+    );
+
+    // Both Lab 1 and Lab 2 recorded -> true
+    const state3 = resolveDisruption(state2, {
+      entityType: "lab",
+      entityName: "Lab 1",
+      affectedPeriods: [...PERIODS],
+      rawMessage: "Lab 1 is down today",
+    }).state;
+    assert.equal(
+      areAllDisruptionsRecorded(state3.unavailable, [
+        { entityType: "lab", entityName: "Lab 1", affectedPeriods: [...PERIODS] },
+        { entityType: "lab", entityName: "Lab 2", affectedPeriods: [...PERIODS] },
+      ]),
+      true
+    );
+  });
 
   console.log(`\nSummary: ${passed} passed, ${failed} failed.`);
   if (failed > 0) {

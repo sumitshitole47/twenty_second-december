@@ -17,6 +17,8 @@ import { ReasoningPanel } from "./ReasoningPanel";
 import { NoticeSlip } from "./NoticeSlip";
 import { ResourceMatrix } from "./ResourceMatrix";
 import {
+  ALREADY_RECORDED_MESSAGE,
+  areAllDisruptionsRecorded,
   formatCombinedNotice,
   type CommandLogEntry,
   type QuickScenario,
@@ -98,6 +100,7 @@ export function ClassRescueApp() {
   const [inputValue, setInputValue] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [infoMessage, setInfoMessage] = useState<string | null>(null);
   const [clarificationQuestion, setClarificationQuestion] = useState<
     string | null
   >(null);
@@ -120,6 +123,19 @@ export function ClassRescueApp() {
     (rawMessage: string, parsed: ParseResult) => {
       const disruptions = parsed.disruptions ?? [];
       if (disruptions.length === 0) return;
+
+      if (areAllDisruptionsRecorded(timetableState.unavailable, disruptions)) {
+        setParserMode(parsed.parserMode);
+        setFallbackReason(parsed.fallbackReason);
+        setClarificationQuestion(null);
+        setClarificationAttempt(0);
+        setAmbiguousOriginalMessage(null);
+        setLastWasAmbiguous(false);
+        setErrorMessage(null);
+        setInfoMessage(ALREADY_RECORDED_MESSAGE);
+        setInputValue("");
+        return;
+      }
 
       // Capture ONE Undo snapshot before applying all items in this command.
       const snapshot: UndoSnapshot = {
@@ -225,6 +241,7 @@ export function ClassRescueApp() {
       setAmbiguousOriginalMessage(null);
       setLastWasAmbiguous(false);
       setErrorMessage(null);
+      setInfoMessage(null);
       setViewBaseline(false);
       setInputValue("");
     },
@@ -250,6 +267,7 @@ export function ClassRescueApp() {
 
       setIsLoading(true);
       setErrorMessage(null);
+      setInfoMessage(null);
 
       try {
         // Always send { message } alone first.
@@ -338,6 +356,7 @@ export function ClassRescueApp() {
     setLatestChanges(previous.latestChanges);
     setLatestDisruptionCount(previous.latestDisruptionCount);
     setErrorMessage(null);
+    setInfoMessage(null);
     setClarificationQuestion(null);
     setClarificationAttempt(0);
     setAmbiguousOriginalMessage(null);
@@ -355,6 +374,7 @@ export function ClassRescueApp() {
     setParserMode(null);
     setFallbackReason(undefined);
     setErrorMessage(null);
+    setInfoMessage(null);
     setClarificationQuestion(null);
     setClarificationAttempt(0);
     setAmbiguousOriginalMessage(null);
@@ -393,6 +413,8 @@ export function ClassRescueApp() {
             }}
             errorMessage={errorMessage}
             onDismissError={() => setErrorMessage(null)}
+            infoMessage={infoMessage}
+            onDismissInfo={() => setInfoMessage(null)}
           />
 
           <DisruptionRail history={timetableState.history} />

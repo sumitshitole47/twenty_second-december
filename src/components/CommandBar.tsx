@@ -16,6 +16,8 @@ interface CommandBarProps {
   onDismissClarification: () => void;
   errorMessage: string | null;
   onDismissError: () => void;
+  infoMessage?: string | null;
+  onDismissInfo?: () => void;
 }
 
 const INTENT_DOT_CLASS: Record<QuickScenario["intent"], string> = {
@@ -37,6 +39,8 @@ export function CommandBar({
   onDismissClarification,
   errorMessage,
   onDismissError,
+  infoMessage = null,
+  onDismissInfo,
 }: CommandBarProps) {
   function handleFormSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -165,6 +169,48 @@ export function CommandBar({
             >
               <X className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Info Banner */}
+      <AnimatePresence mode="wait">
+        {infoMessage && (
+          <motion.div
+            key={`info-${infoMessage}`}
+            role="status"
+            aria-live="polite"
+            initial={{ opacity: 0, y: -6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -6 }}
+            transition={{ duration: 0.18, ease: "easeOut" }}
+            className="mt-4 flex items-start justify-between gap-3 border-2 border-[#111111] bg-[#FEF3C7] p-3 shadow-[3px_3px_0px_#111111]"
+          >
+            <div className="flex items-start gap-2.5">
+              <MessageSquareWarning
+                className="mt-0.5 h-5 w-5 shrink-0 text-[#92400E]"
+                aria-hidden="true"
+              />
+              <div>
+                <p className="font-mono text-[11px] font-bold uppercase tracking-wider text-[#92400E]">
+                  TIMETABLE UNCHANGED
+                </p>
+                <p className="mt-1 font-sans text-sm font-medium text-[#111111]">
+                  {infoMessage}
+                </p>
+              </div>
+            </div>
+
+            {onDismissInfo && (
+              <button
+                type="button"
+                onClick={onDismissInfo}
+                aria-label="Dismiss status banner"
+                className="shrink-0 border-2 border-[#111111] bg-[#FFFDF8] p-1 text-[#111111] hover:bg-[#111111] hover:text-[#FFFDF8]"
+              >
+                <X className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            )}
           </motion.div>
         )}
       </AnimatePresence>
