@@ -1,6 +1,12 @@
 "use client";
 
-import type { FormEvent } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type FormEvent,
+} from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   AlertTriangle,
@@ -8,9 +14,64 @@ import {
   Eye,
   Loader2,
   MessageSquareWarning,
+  Mic,
+  MicOff,
   X,
   Zap,
 } from "lucide-react";
+
+interface SpeechRecognitionAlternativeLike {
+  readonly transcript: string;
+}
+
+interface SpeechRecognitionResultLike {
+  readonly length: number;
+  readonly isFinal: boolean;
+  [index: number]: SpeechRecognitionAlternativeLike;
+}
+
+interface SpeechRecognitionResultListLike {
+  readonly length: number;
+  [index: number]: SpeechRecognitionResultLike;
+}
+
+interface SpeechRecognitionEventLike {
+  readonly results: SpeechRecognitionResultListLike;
+}
+
+interface SpeechRecognitionErrorEventLike {
+  readonly error: string;
+}
+
+interface SpeechRecognitionInstance {
+  continuous: boolean;
+  interimResults: boolean;
+  lang: string;
+  onstart: (() => void) | null;
+  onresult: ((event: SpeechRecognitionEventLike) => void) | null;
+  onerror: ((event: SpeechRecognitionErrorEventLike) => void) | null;
+  onend: (() => void) | null;
+  start: () => void;
+  stop: () => void;
+  abort: () => void;
+}
+
+type SpeechRecognitionConstructor = new () => SpeechRecognitionInstance;
+
+type SpeechWindow = Window & {
+  SpeechRecognition?: SpeechRecognitionConstructor;
+  webkitSpeechRecognition?: SpeechRecognitionConstructor;
+};
+
+function getSpeechRecognitionCtor(): SpeechRecognitionConstructor | null {
+  if (typeof window === "undefined") return null;
+  const speechWin = window as SpeechWindow;
+  return speechWin.SpeechRecognition ?? speechWin.webkitSpeechRecognition ?? null;
+}
+
+const noopSubscribe = () => () => {};
+const getSpeechSupportClient = () => getSpeechRecognitionCtor() !== null;
+const getSpeechSupportServer = () => false;
 import {
   QUICK_SCENARIOS,
   type DispatchMode,
@@ -62,10 +123,100 @@ export function CommandBar({
 }: CommandBarProps) {
   const isPreviewMode = dispatchMode === "preview";
   const controlsDisabled = isLoading || disabled;
+  const hasSpeechApi = useSyncExternalStore(
+    noopSubscribe,
+    getSpeechSupportClient,
+    getSpeechSupportServer
+  );
+  const [speechUnavailable, setSpeechUnavailable] = useState(false);
+  const speechSupported = hasSpeechApi && !speechUnavailable;
+  const [isListening, setIsListening] = useState(false);
+  const [voiceError, setVoiceError] = useState<string | null>(null);
+  const recognitionRef = useRef<SpeechRecognitionInstance | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (recognitionRef.current) {
+        recognitionRef.current.abort();
+        recognitionRef.current = null;
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    if (controlsDisabled && recognitionRef.current) {
+      recognitionRef.current.stop();
+    }
+  }, [controlsDisabled]);
+
+  function handleToggleVoice() {
+    if (controlsDisabled) return;
+    setVoiceError(null);
+
+    if (isListening && recognitionRef.current) {
+      recognitionRef.current.stop();
+      return;
+    }
+
+    const RecognitionCtor = getSpeechRecognitionCtor();
+    if (!RecognitionCtor) {
+      setSpeechUnavailable(true);
+      return;
+    }
+
+    const recognition = new RecognitionCtor();
+    recognition.continuous = false;
+    recognition.interimResults = true;
+    recognition.lang = navigator.language || "en-US";
+
+    recognition.onstart = () => {
+      setIsListening(true);
+    };
+
+    recognition.onresult = (event: SpeechRecognitionEventLike) => {
+      const parts: string[] = [];
+      for (let i = 0; i < event.results.length; i += 1) {
+        const result = event.results[i];
+        if (result && result.length > 0 && result[0]) {
+          parts.push(result[0].transcript);
+        }
+      }
+      const transcript = parts.join(" ").trim();
+      if (transcript.length > 0) {
+        onInputChange(transcript);
+      }
+    };
+
+    recognition.onerror = (event: SpeechRecognitionErrorEventLike) => {
+      setIsListening(false);
+      if (event.error === "not-allowed" || event.error === "service-not-allowed") {
+        setVoiceError("Microphone permission denied.");
+      } else if (event.error !== "aborted" && event.error !== "no-speech") {
+        setVoiceError(`Voice error: ${event.error}`);
+      }
+    };
+
+    recognition.onend = () => {
+      setIsListening(false);
+      recognitionRef.current = null;
+    };
+
+    recognitionRef.current = recognition;
+    try {
+      recognition.start();
+    } catch {
+      setIsListening(false);
+      recognitionRef.current = null;
+      setVoiceError("Could not start voice recognition.");
+    }
+  }
 
   function handleFormSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (controlsDisabled || inputValue.trim().length === 0) return;
+    if (recognitionRef.current) {
+      recognitionRef.current.stop();
+    }
     onSubmit();
   }
 
@@ -92,20 +243,54 @@ export function CommandBar({
         onSubmit={handleFormSubmit}
         className="flex flex-col gap-3 sm:flex-row sm:items-stretch"
       >
-        <input
-          id="dispatch-input"
-          type="text"
-          value={inputValue}
-          onChange={(event) => onInputChange(event.target.value)}
-          disabled={controlsDisabled}
-          maxLength={500}
-          placeholder={
-            disabled
-              ? "Time Machine active (read-only) — click Return to Live to dispatch"
-              : "Describe what went wrong — e.g. Patil sir won't be there post 11"
-          }
-          className="min-w-0 flex-1 border-2 border-[#111111] bg-[#FFFDF8] px-3.5 py-3 font-mono text-sm text-[#111111] placeholder:text-[#111111]/45 focus:bg-[#FFFDF8] focus:outline-none focus:ring-2 focus:ring-[#FF4F00] focus:ring-offset-0 disabled:opacity-60"
-        />
+        <div className="flex min-w-0 flex-1 items-stretch gap-2">
+          <input
+            id="dispatch-input"
+            type="text"
+            value={inputValue}
+            onChange={(event) => onInputChange(event.target.value)}
+            disabled={controlsDisabled}
+            maxLength={500}
+            placeholder={
+              disabled
+                ? "Time Machine active (read-only) — click Return to Live to dispatch"
+                : isListening
+                  ? "Listening... speak your disruption command"
+                  : "Describe what went wrong — e.g. Patil sir won't be there post 11"
+            }
+            className="min-w-0 flex-1 border-2 border-[#111111] bg-[#FFFDF8] px-3.5 py-3 font-mono text-sm text-[#111111] placeholder:text-[#111111]/45 focus:bg-[#FFFDF8] focus:outline-none focus:ring-2 focus:ring-[#FF4F00] focus:ring-offset-0 disabled:opacity-60"
+          />
+
+          {speechSupported && (
+            <button
+              type="button"
+              disabled={controlsDisabled}
+              aria-pressed={isListening}
+              aria-label={isListening ? "Stop voice input" : "Start voice input"}
+              title={
+                isListening
+                  ? "Click to stop listening"
+                  : "Speak disruption command (Web Speech API)"
+              }
+              onClick={handleToggleVoice}
+              className={[
+                "brutal-btn inline-flex shrink-0 items-center justify-center gap-1.5 px-3 py-3 font-mono text-[11px] font-bold uppercase tracking-wider disabled:opacity-60",
+                isListening
+                  ? "animate-pulse bg-[#E11D48] text-[#FFFDF8]"
+                  : "bg-[#FFFDF8] text-[#111111] hover:bg-[#FEF3C7]",
+              ].join(" ")}
+            >
+              {isListening ? (
+                <>
+                  <MicOff className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span className="hidden sm:inline">LISTENING...</span>
+                </>
+              ) : (
+                <Mic className="h-4 w-4 shrink-0" aria-hidden="true" />
+              )}
+            </button>
+          )}
+        </div>
 
         <div className="flex shrink-0 items-stretch gap-2">
           {onDispatchModeChange && (
@@ -174,6 +359,16 @@ export function CommandBar({
           </button>
         </div>
       </form>
+
+      {/* Voice Error Notice */}
+      {voiceError && (
+        <p
+          role="alert"
+          className="mt-2 font-mono text-[11px] font-bold text-[#E11D48]"
+        >
+          {voiceError}
+        </p>
+      )}
 
       {/* Judge Quick-Test Scenario Pills */}
       <div className="mt-3.5 flex flex-wrap items-center gap-2">
