@@ -4,18 +4,23 @@ import { Fragment } from "react";
 import { AnimatePresence, LayoutGroup, motion } from "framer-motion";
 import {
   AlertOctagon,
+  ArrowLeft,
   ArrowRight,
+  Check,
   Crosshair,
   Eye,
   FlaskConical,
   MapPin,
   User,
+  X,
 } from "lucide-react";
 import { PERIODS, type TimetableSlot } from "@/lib/data";
 import type { ResourceHighlight } from "./ResourceMatrix";
 import {
   DISPLAY_CLASSES,
   type BaselineDiffEntry,
+  type PreviewPlan,
+  type SlotChangeRecord,
   computeBaselineDiffMap,
   getBaselineTimetableSlots,
 } from "./types";
@@ -25,6 +30,9 @@ interface TimetableGridProps {
   viewBaseline: boolean;
   onToggleBaseline: () => void;
   highlightedResource?: ResourceHighlight | null;
+  previewPlan?: PreviewPlan | null;
+  onApprovePreview?: () => void;
+  onCancelPreview?: () => void;
 }
 
 interface SlotCardProps {
@@ -321,15 +329,202 @@ function SlotCard({
   );
 }
 
+function PreviewOriginGhost({ change }: { change: SlotChangeRecord }) {
+  const facultyChanged = change.previousFaculty !== change.newFaculty;
+  return (
+    <article
+      key={`preview-origin-${change.slotId}`}
+      aria-label={`Preview moving out: ${change.subject}`}
+      className="relative border-2 border-dashed border-[#0047AB] bg-[#EFF6FF]/90 p-3.5 text-[#111111] shadow-[3px_3px_0px_#0047AB]"
+    >
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-1.5">
+        <span className="inline-flex items-center gap-1 border border-[#0047AB] bg-[#0047AB] px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-[#FFFDF8]">
+          GHOST • MOVING OUT
+        </span>
+        {change.isLab && (
+          <span className="inline-flex items-center gap-1 border border-[#111111]/40 bg-[#FFFDF8] px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase text-[#111111]/70">
+            <FlaskConical className="h-2.5 w-2.5" aria-hidden="true" />
+            LAB
+          </span>
+        )}
+      </div>
+
+      <h3 className="font-sans text-base font-bold leading-tight text-[#111111]/60 line-through">
+        {change.subject}
+      </h3>
+
+      <div className="mt-2 space-y-1 font-mono text-xs text-[#111111]/65 line-through">
+        <p className="flex items-center gap-1.5">
+          <User className="h-3 w-3 shrink-0" aria-hidden="true" />
+          <span>{change.previousFaculty}</span>
+        </p>
+        <p className="flex items-center gap-1.5">
+          <MapPin className="h-3 w-3 shrink-0" aria-hidden="true" />
+          <span>{change.previousRoom}</span>
+        </p>
+      </div>
+
+      <div className="mt-3 flex flex-wrap items-center gap-1 border-2 border-[#0047AB] bg-[#DBEAFE] px-2 py-1.5 font-mono text-[11px] font-bold text-[#0047AB]">
+        <ArrowRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+        <span>
+          MOVING TO {change.newPeriod} / {change.newRoom}
+          {facultyChanged ? ` • ${change.newFaculty}` : ""}
+        </span>
+      </div>
+    </article>
+  );
+}
+
+function PreviewTargetGhost({ change }: { change: SlotChangeRecord }) {
+  const isRescheduled = change.patchType === "rescheduled";
+  const isUnsolvable = change.patchType === "unsolvable";
+  const facultyChanged = change.previousFaculty !== change.newFaculty;
+  const roomChanged = change.previousRoom !== change.newRoom;
+  const periodChanged = change.previousPeriod !== change.newPeriod;
+
+  if (isUnsolvable) {
+    return (
+      <article
+        key={`preview-unsolvable-${change.slotId}`}
+        aria-label={`Preview unsolvable: ${change.subject}`}
+        className="hazard-stripe relative border-2 border-dashed border-[#E11D48] p-[5px] shadow-[4px_4px_0px_#E11D48]"
+      >
+        <div className="relative border-2 border-dashed border-[#E11D48] bg-[#FFFDF8] p-3.5">
+          <span className="stamp-badge stamp-disrupted absolute right-2 top-2 z-10">
+            DISRUPTED
+          </span>
+          <div className="mb-2 flex flex-wrap items-center gap-1.5 pr-20">
+            <span className="inline-flex items-center gap-1 border border-[#111111] bg-[#E11D48] px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase text-[#FFFDF8]">
+              <AlertOctagon className="h-3 w-3 shrink-0" aria-hidden="true" />
+              PREVIEW: UNSOLVABLE
+            </span>
+          </div>
+          <h3 className="font-sans text-lg font-bold leading-tight text-[#111111]">
+            {change.subject}
+          </h3>
+          <div className="mt-2 space-y-1 font-mono text-xs text-[#111111]">
+            <p className="flex items-center gap-1.5">
+              <User className="h-3.5 w-3.5 shrink-0 text-[#E11D48]" aria-hidden="true" />
+              <span className="font-semibold">{change.previousFaculty}</span>
+            </p>
+            <p className="flex items-center gap-1.5">
+              <MapPin className="h-3.5 w-3.5 shrink-0 text-[#E11D48]" aria-hidden="true" />
+              <span className="font-semibold">{change.previousRoom}</span>
+            </p>
+          </div>
+          <div className="mt-3 border-t-2 border-dashed border-[#E11D48] bg-[#FFE4E6] px-2.5 py-1.5 font-mono text-[11px] leading-snug text-[#111111]">
+            <span className="font-bold uppercase text-[#E11D48]">BLOCKER: </span>
+            {change.reason}
+          </div>
+        </div>
+      </article>
+    );
+  }
+
+  return (
+    <article
+      key={`preview-target-${change.slotId}`}
+      aria-label={`Preview proposed fix: ${change.subject}`}
+      className="relative border-2 border-dashed border-[#0047AB] bg-[#F0F6FF] shadow-[4px_4px_0px_#0047AB]"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-1.5 border-b-2 border-dashed border-[#0047AB] bg-[#0047AB] px-3 py-1 text-[#FFFDF8]">
+        <span className="font-mono text-[10px] font-bold uppercase tracking-wider">
+          {isRescheduled ? "PREVIEW • RESCHEDULE" : "PREVIEW • SWAP"}
+        </span>
+        {change.repairStatus === "repaired" && (
+          <span className="border border-[#FFFDF8] bg-[#B8F229] px-1 py-0 font-mono text-[9px] font-bold uppercase text-[#111111]">
+            REPAIR
+          </span>
+        )}
+      </div>
+
+      <div className="p-3.5">
+        <div className="flex items-start justify-between gap-2">
+          <h3 className="font-sans text-lg font-bold leading-tight text-[#111111]">
+            {change.subject}
+          </h3>
+          {change.isLab && (
+            <span className="inline-flex shrink-0 items-center gap-1 border border-[#111111] bg-[#111111] px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase text-[#FFFDF8]">
+              <FlaskConical className="h-2.5 w-2.5" aria-hidden="true" />
+              LAB
+            </span>
+          )}
+        </div>
+
+        <div className="mt-2 inline-flex flex-wrap items-center gap-1 border border-[#0047AB] bg-[#DBEAFE] px-2 py-0.5 font-mono text-[11px] font-bold text-[#0047AB]">
+          <ArrowLeft className="h-3 w-3 shrink-0" aria-hidden="true" />
+          <span>
+            FROM {change.previousPeriod} / {change.previousRoom}
+          </span>
+        </div>
+
+        <div className="mt-2.5 space-y-1.5 font-mono text-xs text-[#111111]">
+          {periodChanged && (
+            <p className="inline-flex items-center gap-1 font-bold text-[#0047AB]">
+              <span className="line-through opacity-65">{change.previousPeriod}</span>
+              <ArrowRight className="h-3 w-3 shrink-0" aria-hidden="true" />
+              <span>{change.newPeriod}</span>
+            </p>
+          )}
+          <div className="flex flex-wrap items-center gap-1.5">
+            <User className="h-3.5 w-3.5 shrink-0 text-[#0047AB]" aria-hidden="true" />
+            {facultyChanged ? (
+              <span className="inline-flex flex-wrap items-center gap-1">
+                <span className="text-[#111111]/55 line-through">
+                  {change.previousFaculty}
+                </span>
+                <ArrowRight className="h-3 w-3 shrink-0 text-[#0047AB]" aria-hidden="true" />
+                <span className="font-bold text-[#0047AB]">{change.newFaculty}</span>
+              </span>
+            ) : (
+              <span className="font-semibold">{change.newFaculty}</span>
+            )}
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <MapPin className="h-3.5 w-3.5 shrink-0 text-[#0047AB]" aria-hidden="true" />
+            {roomChanged ? (
+              <span className="inline-flex flex-wrap items-center gap-1">
+                <span className="text-[#111111]/55 line-through">
+                  {change.previousRoom}
+                </span>
+                <ArrowRight className="h-3 w-3 shrink-0 text-[#0047AB]" aria-hidden="true" />
+                <span className="font-bold text-[#0047AB]">{change.newRoom}</span>
+              </span>
+            ) : (
+              <span className="font-semibold">{change.newRoom}</span>
+            )}
+          </div>
+        </div>
+      </div>
+
+      <div className="border-t-2 border-dashed border-[#0047AB] bg-[#DBEAFE]/70 px-3.5 py-2 font-mono text-[11px] leading-snug text-[#111111]">
+        <span className="font-bold uppercase text-[#0047AB]">WHY: </span>
+        {change.reason}
+      </div>
+    </article>
+  );
+}
+
 export function TimetableGrid({
   timetable,
   viewBaseline,
   onToggleBaseline,
   highlightedResource = null,
+  previewPlan = null,
+  onApprovePreview,
+  onCancelPreview,
 }: TimetableGridProps) {
   const baselineSlots = getBaselineTimetableSlots();
+  const isPreviewActive = previewPlan !== null && !viewBaseline;
   const displaySlots = viewBaseline ? baselineSlots : timetable;
   const baselineDiffMap = computeBaselineDiffMap(timetable);
+
+  const previewChangesBySlotId = new Map<string, SlotChangeRecord>();
+  if (isPreviewActive) {
+    for (const change of previewPlan.changes) {
+      previewChangesBySlotId.set(change.slotId, change);
+    }
+  }
 
   const swappedCount = timetable.filter((slot) => slot.status === "swapped").length;
   const rescheduledCount = timetable.filter(
@@ -407,6 +602,62 @@ export function TimetableGrid({
         </button>
       </div>
 
+      {/* High-Contrast Cobalt Preview Mode Banner */}
+      <AnimatePresence initial={false}>
+        {previewPlan && (
+          <motion.div
+            key="preview-banner"
+            role="region"
+            aria-label="Preview mode confirmation"
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: "auto" }}
+            exit={{ opacity: 0, height: 0 }}
+            transition={{ duration: 0.2, ease: "easeOut" }}
+            className="overflow-hidden border-b-[3px] border-[#111111] bg-[#0047AB] text-[#FFFDF8]"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+              <div className="min-w-0">
+                <p className="font-mono text-xs font-bold uppercase tracking-wider">
+                  PREVIEW MODE — NO CHANGES APPLIED
+                </p>
+                <p className="mt-0.5 font-mono text-[11px] text-[#DBEAFE]">
+                  {previewPlan.changes.length === 0
+                    ? "0 slots affected by this command."
+                    : `${previewPlan.changes.length} proposed slot change(s) shown as dashed ghosts below.`}
+                  {previewPlan.verification.unresolvedSlotIds.length > 0
+                    ? ` • ${previewPlan.verification.unresolvedSlotIds.length} unsolvable`
+                    : previewPlan.verification.valid
+                      ? " • 0 clashes verified"
+                      : ""}
+                </p>
+              </div>
+              <div className="flex shrink-0 items-center gap-2">
+                {onApprovePreview && (
+                  <button
+                    type="button"
+                    onClick={onApprovePreview}
+                    className="brutal-btn-sm inline-flex items-center gap-1.5 bg-[#B8F229] px-3 py-1.5 font-mono text-xs font-bold uppercase text-[#111111] hover:bg-[#a6e01a]"
+                  >
+                    <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>APPROVE FIX</span>
+                  </button>
+                )}
+                {onCancelPreview && (
+                  <button
+                    type="button"
+                    onClick={onCancelPreview}
+                    className="brutal-btn-sm inline-flex items-center gap-1.5 bg-[#FFFDF8] px-3 py-1.5 font-mono text-xs font-bold uppercase text-[#111111] hover:bg-[#F4F1EA]"
+                  >
+                    <X className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>CANCEL</span>
+                  </button>
+                )}
+              </div>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
       {/* Amber Baseline Warning Banner */}
       <AnimatePresence initial={false}>
         {viewBaseline && (
@@ -458,9 +709,18 @@ export function TimetableGrid({
                   const cellSlots = displaySlots.filter(
                     (slot) => slot.period === period && slot.className === className
                   );
+                  const incomingGhosts = isPreviewActive
+                    ? previewPlan.changes.filter(
+                        (change) =>
+                          change.className === className &&
+                          change.patchType === "rescheduled" &&
+                          change.previousPeriod !== change.newPeriod &&
+                          change.newPeriod === period
+                      )
+                    : [];
                   const deterministicDelay = periodIdx * 0.09 + classIdx * 0.06;
 
-                  if (cellSlots.length === 0) {
+                  if (cellSlots.length === 0 && incomingGhosts.length === 0) {
                     return (
                       <div
                         key={`${period}-${className}`}
@@ -480,9 +740,32 @@ export function TimetableGrid({
                       className="flex flex-col gap-2.5"
                     >
                       {cellSlots.map((slot) => {
+                        const previewChange = previewChangesBySlotId.get(slot.id);
+                        if (previewChange) {
+                          if (
+                            previewChange.patchType === "rescheduled" &&
+                            previewChange.previousPeriod !== previewChange.newPeriod
+                          ) {
+                            return (
+                              <PreviewOriginGhost
+                                key={`origin-${slot.id}`}
+                                change={previewChange}
+                              />
+                            );
+                          }
+                          return (
+                            <PreviewTargetGhost
+                              key={`inplace-${slot.id}`}
+                              change={previewChange}
+                            />
+                          );
+                        }
+
                         const matched = matchesHighlight(slot, highlightedResource);
                         const highlightState = !hasHighlight
-                          ? "none"
+                          ? isPreviewActive
+                            ? "dim"
+                            : "none"
                           : matched
                             ? "match"
                             : "dim";
@@ -497,6 +780,12 @@ export function TimetableGrid({
                           />
                         );
                       })}
+                      {incomingGhosts.map((change) => (
+                        <PreviewTargetGhost
+                          key={`incoming-${change.slotId}`}
+                          change={change}
+                        />
+                      ))}
                     </div>
                   );
                 })}

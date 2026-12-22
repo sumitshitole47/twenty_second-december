@@ -26,6 +26,8 @@ import {
   areAllDisruptionsRecorded,
   formatCombinedNotice,
   type CommandLogEntry,
+  type DispatchMode,
+  type PreviewPlan,
   type QuickScenario,
   type SlotChangeRecord,
   type UndoSnapshot,
@@ -119,6 +121,8 @@ export function ClassRescueApp() {
   );
 
   const [inputValue, setInputValue] = useState("");
+  const [dispatchMode, setDispatchMode] = useState<DispatchMode>("live");
+  const [previewPlan, setPreviewPlan] = useState<PreviewPlan | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [infoMessage, setInfoMessage] = useState<string | null>(null);
@@ -142,34 +146,10 @@ export function ClassRescueApp() {
   const latestCommand =
     commandLog.length > 0 ? commandLog[commandLog.length - 1] : null;
 
-  const applyParsedDisruptions = useCallback(
-    (rawMessage: string, parsed: ParseResult) => {
+  const computePlan = useCallback(
+    (rawMessage: string, parsed: ParseResult): PreviewPlan | null => {
       const disruptions = parsed.disruptions ?? [];
-      if (disruptions.length === 0) return;
-
-      if (areAllDisruptionsRecorded(timetableState.unavailable, disruptions)) {
-        setParserMode(parsed.parserMode);
-        setFallbackReason(parsed.fallbackReason);
-        setClarificationQuestion(null);
-        setClarificationAttempt(0);
-        setAmbiguousOriginalMessage(null);
-        setLastWasAmbiguous(false);
-        setErrorMessage(null);
-        setInfoMessage(ALREADY_RECORDED_MESSAGE);
-        setInputValue("");
-        return;
-      }
-
-      // Capture ONE Undo snapshot before applying all items in this command.
-      const snapshot: UndoSnapshot = {
-        state: timetableState,
-        commandLog,
-        latestNotice,
-        parserMode,
-        fallbackReason,
-        latestChanges,
-        latestDisruptionCount,
-      };
+      if (disruptions.length === 0) return null;
 
       const beforeById = new Map(
         timetableState.timetable.map((slot) => [slot.id, slot])
@@ -279,14 +259,42 @@ export function ClassRescueApp() {
         notice: combinedNotice,
       };
 
+      return {
+        rawMessage,
+        parsed,
+        proposedState: runningState,
+        changes,
+        repairedSlotIds,
+        preservedSlotIds,
+        verification: nextVerification,
+        notice: combinedNotice,
+        entry,
+      };
+    },
+    [commandLog.length, timetableState]
+  );
+
+  const commitPlan = useCallback(
+    (plan: PreviewPlan) => {
+      const snapshot: UndoSnapshot = {
+        state: timetableState,
+        commandLog,
+        latestNotice,
+        parserMode,
+        fallbackReason,
+        latestChanges,
+        latestDisruptionCount,
+      };
+
       setUndoStack((prev) => [...prev, snapshot]);
-      setTimetableState(runningState);
-      setCommandLog((prev) => [...prev, entry]);
-      setLatestNotice(combinedNotice);
-      setLatestChanges(changes);
-      setLatestDisruptionCount(disruptions.length);
-      setParserMode(parsed.parserMode);
-      setFallbackReason(parsed.fallbackReason);
+      setTimetableState(plan.proposedState);
+      setCommandLog((prev) => [...prev, plan.entry]);
+      setLatestNotice(plan.notice);
+      setLatestChanges(plan.changes);
+      setLatestDisruptionCount(plan.entry.disruptions.length);
+      setParserMode(plan.parsed.parserMode);
+      setFallbackReason(plan.parsed.fallbackReason);
+      setPreviewPlan(null);
       setClarificationQuestion(null);
       setClarificationAttempt(0);
       setAmbiguousOriginalMessage(null);
@@ -305,6 +313,47 @@ export function ClassRescueApp() {
       parserMode,
       timetableState,
     ]
+  );
+
+  const applyParsedDisruptions = useCallback(
+    (rawMessage: string, parsed: ParseResult, mode: DispatchMode) => {
+      const disruptions = parsed.disruptions ?? [];
+      if (disruptions.length === 0) return;
+
+      if (areAllDisruptionsRecorded(timetableState.unavailable, disruptions)) {
+        setParserMode(parsed.parserMode);
+        setFallbackReason(parsed.fallbackReason);
+        setPreviewPlan(null);
+        setClarificationQuestion(null);
+        setClarificationAttempt(0);
+        setAmbiguousOriginalMessage(null);
+        setLastWasAmbiguous(false);
+        setErrorMessage(null);
+        setInfoMessage(ALREADY_RECORDED_MESSAGE);
+        setInputValue("");
+        return;
+      }
+
+      const plan = computePlan(rawMessage, parsed);
+      if (!plan) return;
+
+      if (mode === "preview") {
+        setPreviewPlan(plan);
+        setParserMode(parsed.parserMode);
+        setFallbackReason(parsed.fallbackReason);
+        setClarificationQuestion(null);
+        setClarificationAttempt(0);
+        setAmbiguousOriginalMessage(null);
+        setLastWasAmbiguous(false);
+        setErrorMessage(null);
+        setInfoMessage(null);
+        setViewBaseline(false);
+        return;
+      }
+
+      commitPlan(plan);
+    },
+    [commitPlan, computePlan, timetableState.unavailable]
   );
 
   const dispatchMessage = useCallback(
@@ -333,7 +382,7 @@ export function ClassRescueApp() {
         setFallbackReason(firstResult.fallbackReason);
 
         if (firstResult.status === "parsed") {
-          applyParsedDisruptions(trimmed, firstResult);
+          applyParsedDisruptions(trimmed, firstResult, dispatchMode);
           return;
         }
 
@@ -351,7 +400,7 @@ export function ClassRescueApp() {
           setFallbackReason(retryResult.fallbackReason);
 
           if (retryResult.status === "parsed") {
-            applyParsedDisruptions(combined, retryResult);
+            applyParsedDisruptions(combined, retryResult, dispatchMode);
             return;
           }
 
@@ -378,6 +427,7 @@ export function ClassRescueApp() {
     [
       ambiguousOriginalMessage,
       applyParsedDisruptions,
+      dispatchMode,
       isLoading,
       lastWasAmbiguous,
     ]
@@ -395,6 +445,15 @@ export function ClassRescueApp() {
     [dispatchMessage]
   );
 
+  const handleApprovePreview = useCallback(() => {
+    if (!previewPlan) return;
+    commitPlan(previewPlan);
+  }, [commitPlan, previewPlan]);
+
+  const handleCancelPreview = useCallback(() => {
+    setPreviewPlan(null);
+  }, []);
+
   const handleUndo = useCallback(() => {
     if (undoStack.length === 0) return;
     const previous = undoStack[undoStack.length - 1];
@@ -406,6 +465,7 @@ export function ClassRescueApp() {
     setFallbackReason(previous.fallbackReason);
     setLatestChanges(previous.latestChanges);
     setLatestDisruptionCount(previous.latestDisruptionCount);
+    setPreviewPlan(null);
     setErrorMessage(null);
     setInfoMessage(null);
     setClarificationQuestion(null);
@@ -424,6 +484,7 @@ export function ClassRescueApp() {
     setLatestDisruptionCount(0);
     setParserMode(null);
     setFallbackReason(undefined);
+    setPreviewPlan(null);
     setErrorMessage(null);
     setInfoMessage(null);
     setClarificationQuestion(null);
@@ -454,6 +515,8 @@ export function ClassRescueApp() {
             onInputChange={setInputValue}
             onSubmit={handleSubmit}
             onScenarioClick={handleScenarioClick}
+            dispatchMode={dispatchMode}
+            onDispatchModeChange={setDispatchMode}
             isLoading={isLoading}
             clarificationQuestion={clarificationQuestion}
             clarificationAttempt={clarificationAttempt}
@@ -479,6 +542,9 @@ export function ClassRescueApp() {
                 viewBaseline={viewBaseline}
                 onToggleBaseline={() => setViewBaseline((prev) => !prev)}
                 highlightedResource={highlightedResource}
+                previewPlan={previewPlan}
+                onApprovePreview={handleApprovePreview}
+                onCancelPreview={handleCancelPreview}
               />
             </div>
 

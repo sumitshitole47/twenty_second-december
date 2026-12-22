@@ -2,14 +2,28 @@
 
 import type { FormEvent } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { AlertTriangle, ArrowRight, Loader2, MessageSquareWarning, X } from "lucide-react";
-import { QUICK_SCENARIOS, type QuickScenario } from "./types";
+import {
+  AlertTriangle,
+  ArrowRight,
+  Eye,
+  Loader2,
+  MessageSquareWarning,
+  X,
+  Zap,
+} from "lucide-react";
+import {
+  QUICK_SCENARIOS,
+  type DispatchMode,
+  type QuickScenario,
+} from "./types";
 
 interface CommandBarProps {
   inputValue: string;
   onInputChange: (value: string) => void;
   onSubmit: () => void;
   onScenarioClick: (scenario: QuickScenario) => void;
+  dispatchMode?: DispatchMode;
+  onDispatchModeChange?: (mode: DispatchMode) => void;
   isLoading: boolean;
   clarificationQuestion: string | null;
   clarificationAttempt?: number;
@@ -33,6 +47,8 @@ export function CommandBar({
   onInputChange,
   onSubmit,
   onScenarioClick,
+  dispatchMode = "live",
+  onDispatchModeChange,
   isLoading,
   clarificationQuestion,
   clarificationAttempt = 0,
@@ -42,6 +58,7 @@ export function CommandBar({
   infoMessage = null,
   onDismissInfo,
 }: CommandBarProps) {
+  const isPreviewMode = dispatchMode === "preview";
   function handleFormSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (isLoading || inputValue.trim().length === 0) return;
@@ -82,23 +99,72 @@ export function CommandBar({
           className="min-w-0 flex-1 border-2 border-[#111111] bg-[#FFFDF8] px-3.5 py-3 font-mono text-sm text-[#111111] placeholder:text-[#111111]/45 focus:bg-[#FFFDF8] focus:outline-none focus:ring-2 focus:ring-[#FF4F00] focus:ring-offset-0 disabled:opacity-60"
         />
 
-        <button
-          type="submit"
-          disabled={isLoading || inputValue.trim().length === 0}
-          className="brutal-btn inline-flex shrink-0 items-center justify-center gap-2 bg-[#FF4F00] px-5 py-3 font-mono text-xs font-bold uppercase tracking-wider text-[#FFFDF8] sm:text-sm"
-        >
-          {isLoading ? (
-            <>
-              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-              <span>DISPATCHING...</span>
-            </>
-          ) : (
-            <>
-              <span>DISPATCH FIX</span>
-              <ArrowRight className="h-4 w-4" aria-hidden="true" />
-            </>
+        <div className="flex shrink-0 items-stretch gap-2">
+          {onDispatchModeChange && (
+            <div
+              role="group"
+              aria-label="Dispatch mode"
+              className="inline-flex shrink-0 border-2 border-[#111111] bg-[#F4F1EA] shadow-[3px_3px_0px_#111111]"
+            >
+              <button
+                type="button"
+                disabled={isLoading}
+                aria-pressed={!isPreviewMode}
+                onClick={() => onDispatchModeChange("live")}
+                className={[
+                  "inline-flex items-center gap-1 px-2.5 py-2 font-mono text-[11px] font-bold uppercase tracking-wider transition-colors disabled:opacity-60",
+                  !isPreviewMode
+                    ? "bg-[#111111] text-[#FFFDF8]"
+                    : "bg-[#FFFDF8] text-[#111111] hover:bg-[#F4F1EA]",
+                ].join(" ")}
+              >
+                <Zap className="h-3 w-3 shrink-0" aria-hidden="true" />
+                <span>LIVE</span>
+              </button>
+              <button
+                type="button"
+                disabled={isLoading}
+                aria-pressed={isPreviewMode}
+                onClick={() => onDispatchModeChange("preview")}
+                className={[
+                  "inline-flex items-center gap-1 border-l-2 border-[#111111] px-2.5 py-2 font-mono text-[11px] font-bold uppercase tracking-wider transition-colors disabled:opacity-60",
+                  isPreviewMode
+                    ? "bg-[#0047AB] text-[#FFFDF8]"
+                    : "bg-[#FFFDF8] text-[#111111] hover:bg-[#DBEAFE]",
+                ].join(" ")}
+              >
+                <Eye className="h-3 w-3 shrink-0" aria-hidden="true" />
+                <span>PREVIEW</span>
+              </button>
+            </div>
           )}
-        </button>
+
+          <button
+            type="submit"
+            disabled={isLoading || inputValue.trim().length === 0}
+            className={[
+              "brutal-btn inline-flex flex-1 shrink-0 items-center justify-center gap-2 px-5 py-3 font-mono text-xs font-bold uppercase tracking-wider text-[#FFFDF8] sm:flex-initial sm:text-sm",
+              isPreviewMode ? "bg-[#0047AB]" : "bg-[#FF4F00]",
+            ].join(" ")}
+          >
+            {isLoading ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                <span>{isPreviewMode ? "PREVIEWING..." : "DISPATCHING..."}</span>
+              </>
+            ) : isPreviewMode ? (
+              <>
+                <Eye className="h-4 w-4" aria-hidden="true" />
+                <span>PREVIEW FIX</span>
+              </>
+            ) : (
+              <>
+                <span>DISPATCH FIX</span>
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </>
+            )}
+          </button>
+        </div>
       </form>
 
       {/* Judge Quick-Test Scenario Pills */}

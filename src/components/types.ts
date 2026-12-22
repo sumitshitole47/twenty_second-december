@@ -9,7 +9,25 @@ import {
   type UnavailableConstraints,
 } from "@/lib/data";
 import type { ClashVerificationResult } from "@/lib/solver";
-import type { ParsedDisruption, ParserMode } from "@/lib/fallbackParser";
+import type {
+  ParsedDisruption,
+  ParseResult,
+  ParserMode,
+} from "@/lib/fallbackParser";
+
+export type DispatchMode = "live" | "preview";
+
+export interface PreviewPlan {
+  rawMessage: string;
+  parsed: ParseResult;
+  proposedState: TimetableState;
+  changes: SlotChangeRecord[];
+  repairedSlotIds: string[];
+  preservedSlotIds: string[];
+  verification: ClashVerificationResult;
+  notice: string;
+  entry: CommandLogEntry;
+}
 
 export type RepairStatus = "new" | "repaired" | "preserved";
 
