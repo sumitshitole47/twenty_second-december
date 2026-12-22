@@ -13,13 +13,20 @@ import {
   ChevronUp,
   Cpu,
   FlaskConical,
+  HelpCircle,
   History,
   RefreshCw,
   ShieldCheck,
   Sparkles,
   Terminal,
+  XCircle,
 } from "lucide-react";
-import type { TimetableSlot } from "@/lib/data";
+import type { Period, SlotPatch, TimetableSlot } from "@/lib/data";
+import {
+  explainPatchCandidates,
+  type CandidateExplanation,
+  type PeriodCandidateEvaluation,
+} from "./explainer";
 import type {
   CommandLogEntry,
   RepairStatus,
@@ -130,12 +137,255 @@ function DiffField({
   );
 }
 
+function getCandidateBadgeStyle(status: CandidateExplanation["status"]) {
+  if (status === "chosen" || status === "kept") {
+    return {
+      label: status === "kept" ? "KEPT" : "CHOSEN",
+      className: "border-[#111111] bg-[#B8F229] text-[#111111]",
+      rowClassName: "border-[#111111] bg-[#B8F229]/25",
+      Icon: CheckCircle2,
+    };
+  }
+  if (status === "eligible") {
+    return {
+      label: "ELIGIBLE",
+      className: "border-[#1D4ED8]/60 bg-[#DBEAFE] text-[#1D4ED8]",
+      rowClassName: "border-[#111111]/25 bg-[#F8FBFF]",
+      Icon: CheckCircle2,
+    };
+  }
+  return {
+    label: "REJECTED",
+    className: "border-[#E11D48] bg-[#E11D48] text-[#FFFDF8]",
+    rowClassName: "border-[#E11D48]/35 bg-[#FFF5F7]",
+    Icon: XCircle,
+  };
+}
+
+function CandidateList({
+  heading,
+  items,
+}: {
+  heading: string;
+  items: CandidateExplanation[];
+}) {
+  return (
+    <div>
+      <p className="mb-1 font-mono text-[9px] font-bold uppercase tracking-wider text-[#111111]/65">
+        {heading}
+      </p>
+      <ul className="space-y-1">
+        {items.map((item) => {
+          const badge = getCandidateBadgeStyle(item.status);
+          const StatusIcon = badge.Icon;
+          return (
+            <li
+              key={`${item.kind}-${item.period}-${item.name}`}
+              className={[
+                "flex flex-wrap items-center justify-between gap-1 border px-2 py-1 font-mono text-[10px] leading-tight",
+                badge.rowClassName,
+              ].join(" ")}
+            >
+              <div className="flex min-w-0 items-center gap-1.5">
+                <span
+                  className={[
+                    "inline-flex shrink-0 items-center gap-0.5 border px-1 py-[1px] text-[8px] font-bold uppercase",
+                    badge.className,
+                  ].join(" ")}
+                >
+                  <StatusIcon className="h-2 w-2 shrink-0" aria-hidden="true" />
+                  {badge.label}
+                </span>
+                <span className="font-bold text-[#111111]">{item.name}</span>
+                {item.kind === "room" && item.isLab && (
+                  <span className="border border-[#111111]/40 bg-[#F4F1EA] px-1 text-[8px] font-bold uppercase text-[#111111]/80">
+                    LAB
+                  </span>
+                )}
+              </div>
+              <span
+                className={[
+                  "text-[9px]",
+                  item.status === "rejected"
+                    ? "font-semibold text-[#BE123C]"
+                    : item.status === "chosen" || item.status === "kept"
+                      ? "font-semibold text-[#111111]"
+                      : "text-[#111111]/70",
+                ].join(" ")}
+              >
+                {item.reason}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
+function CandidateExplainerDrawer({
+  change,
+  drawerId,
+  isOpen,
+  onToggle,
+}: {
+  change: SlotChangeRecord;
+  drawerId: string;
+  isOpen: boolean;
+  onToggle: () => void;
+}) {
+  const [selectedPeriod, setSelectedPeriod] = useState<Period | null>(null);
+
+  if (!change.prePatchTimetable || !change.prePatchUnavailable) {
+    return null;
+  }
+
+  const patch: SlotPatch = change.patch ?? {
+    slotId: change.slotId,
+    className: change.className,
+    subject: change.subject,
+    patchType: change.patchType,
+    previousPeriod: change.previousPeriod,
+    previousFaculty: change.previousFaculty,
+    previousRoom: change.previousRoom,
+    newPeriod: change.newPeriod,
+    newFaculty: change.newFaculty,
+    newRoom: change.newRoom,
+    reason: change.reason,
+  };
+
+  const explanation = explainPatchCandidates(
+    patch,
+    change.prePatchTimetable,
+    change.prePatchUnavailable
+  );
+
+  const rejectedCount =
+    explanation.teachers.filter((item) => item.status === "rejected").length +
+    explanation.rooms.filter((item) => item.status === "rejected").length;
+
+  const activePeriod =
+    selectedPeriod &&
+    explanation.evaluations.some((ev) => ev.period === selectedPeriod)
+      ? selectedPeriod
+      : explanation.primaryPeriod;
+
+  const activeEvaluation: PeriodCandidateEvaluation | undefined =
+    explanation.evaluations.find((ev) => ev.period === activePeriod) ??
+    explanation.evaluations[0];
+
+  return (
+    <div className="mt-2 border-t border-[#111111]/20 pt-2">
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-expanded={isOpen}
+        aria-controls={drawerId}
+        className="flex w-full cursor-pointer items-center justify-between gap-2 border border-[#111111] bg-[#F4F1EA] px-2 py-1 font-mono text-[10px] font-bold uppercase tracking-wider text-[#111111] transition-colors hover:bg-[#EAE5DA]"
+      >
+        <span className="inline-flex items-center gap-1.5">
+          <HelpCircle className="h-3 w-3 shrink-0" aria-hidden="true" />
+          Why not others?
+          <span className="border border-[#E11D48]/60 bg-[#FFE4E6] px-1 text-[9px] font-bold text-[#BE123C]">
+            {rejectedCount} rejected
+          </span>
+        </span>
+        {isOpen ? (
+          <ChevronUp className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+        ) : (
+          <ChevronDown className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+        )}
+      </button>
+
+      <AnimatePresence initial={false}>
+        {isOpen && activeEvaluation && (
+          <motion.div
+            id={drawerId}
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: "auto" }}
+            exit={{ opacity: 0, height: 0 }}
+            transition={{ duration: 0.18, ease: "easeOut" }}
+            className="overflow-hidden"
+          >
+            <div className="mt-1.5 space-y-2 border-2 border-[#111111] bg-[#F4F1EA] p-2">
+              {explanation.originNote && (
+                <p className="border border-[#111111]/40 bg-[#FFFDF8] px-2 py-1 font-mono text-[10px] leading-snug text-[#111111]/85">
+                  <span className="font-bold uppercase text-[#111111]">
+                    ORIGIN:{" "}
+                  </span>
+                  {explanation.originNote}
+                </p>
+              )}
+
+              {explanation.evaluations.length > 1 && (
+                <div
+                  className="flex flex-wrap items-center gap-1"
+                  role="tablist"
+                  aria-label="Evaluated periods"
+                >
+                  {explanation.evaluations.map((ev) => {
+                    const isSelected = ev.period === activeEvaluation.period;
+                    const roleLabel =
+                      ev.role === "target"
+                        ? "TARGET"
+                        : ev.role === "origin"
+                          ? "ORIGIN"
+                          : "LATER";
+                    return (
+                      <button
+                        key={`${ev.role}-${ev.period}`}
+                        type="button"
+                        role="tab"
+                        aria-selected={isSelected}
+                        onClick={() => setSelectedPeriod(ev.period)}
+                        className={[
+                          "cursor-pointer border px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase transition-colors",
+                          isSelected
+                            ? "border-[#111111] bg-[#111111] text-[#B8F229]"
+                            : "border-[#111111]/50 bg-[#FFFDF8] text-[#111111] hover:bg-[#EAE5DA]",
+                        ].join(" ")}
+                      >
+                        {ev.period} · {roleLabel}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
+              <p className="font-mono text-[9px] font-semibold uppercase tracking-wide text-[#111111]/70">
+                {activeEvaluation.summary}
+              </p>
+
+              {activeEvaluation.classBlockedBy && (
+                <div className="border border-[#E11D48] bg-[#FFE4E6] px-2 py-1 font-mono text-[10px] font-bold text-[#BE123C]">
+                  CLASS CONFLICT: {activeEvaluation.classBlockedBy} already scheduled at{" "}
+                  {activeEvaluation.period}
+                </div>
+              )}
+
+              <CandidateList
+                heading={`Faculty @ ${activeEvaluation.period}`}
+                items={activeEvaluation.teachers}
+              />
+              <CandidateList
+                heading={`Rooms / Labs @ ${activeEvaluation.period}`}
+                items={activeEvaluation.rooms}
+              />
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
 export function ReasoningPanel({
   latestCommand,
   commandLog,
   timetable,
 }: ReasoningPanelProps) {
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [openDrawerKey, setOpenDrawerKey] = useState<string | null>(null);
 
   const slotLookup = new Map<string, TimetableSlot>();
   for (const slot of timetable) {
@@ -398,6 +648,22 @@ export function ReasoningPanel({
                             </span>
                             {change.reason}
                           </div>
+
+                          {/* Expandable "Why not others?" Candidate Explainer */}
+                          <CandidateExplainerDrawer
+                            change={change}
+                            drawerId={`explainer-${latestCommand.id}-${change.slotId}`}
+                            isOpen={
+                              openDrawerKey ===
+                              `${latestCommand.id}-${change.slotId}`
+                            }
+                            onToggle={() => {
+                              const key = `${latestCommand.id}-${change.slotId}`;
+                              setOpenDrawerKey((prev) =>
+                                prev === key ? null : key
+                              );
+                            }}
+                          />
                         </div>
                       </motion.li>
                     );

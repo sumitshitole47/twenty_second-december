@@ -4,8 +4,13 @@ import { useCallback, useMemo, useState } from "react";
 import { MotionConfig } from "framer-motion";
 import {
   createInitialState,
+  PERIODS,
   type PatchType,
+  type Period,
+  type SlotPatch,
+  type TimetableSlot,
   type TimetableState,
+  type UnavailableConstraints,
 } from "@/lib/data";
 import { resolveDisruption, verifyZeroClashes } from "@/lib/solver";
 import type { ParseResult, ParserMode } from "@/lib/fallbackParser";
@@ -25,6 +30,22 @@ import {
   type SlotChangeRecord,
   type UndoSnapshot,
 } from "./types";
+
+function cloneUnavailableSnapshot(
+  unavailable: UnavailableConstraints
+): UnavailableConstraints {
+  const teachers: Partial<Record<Period, string[]>> = {};
+  const rooms: Partial<Record<Period, string[]>> = {};
+  for (const period of PERIODS) {
+    if (unavailable.teachers[period]?.length) {
+      teachers[period] = [...unavailable.teachers[period]!];
+    }
+    if (unavailable.rooms[period]?.length) {
+      rooms[period] = [...unavailable.rooms[period]!];
+    }
+  }
+  return { teachers, rooms };
+}
 
 function isParseResult(value: unknown): value is ParseResult {
   if (typeof value !== "object" || value === null || Array.isArray(value)) {
@@ -163,19 +184,44 @@ export function ClassRescueApp() {
       const touchedIds = new Set<string>();
       const touchedMeta = new Map<
         string,
-        { patchType: PatchType; reason: string }
+        {
+          patchType: PatchType;
+          reason: string;
+          patch: SlotPatch;
+          prePatchTimetable: TimetableSlot[];
+          prePatchUnavailable: UnavailableConstraints;
+        }
       >();
 
       for (const disruption of disruptions) {
+        const stepTimetable = runningState.timetable.map((slot) => ({ ...slot }));
         const result = resolveDisruption(runningState, disruption);
-        runningState = result.state;
+        const stepUnavailable = cloneUnavailableSnapshot(result.state.unavailable);
+
         for (const patch of result.patches) {
+          const prePatchTimetable = stepTimetable.map((slot) => ({ ...slot }));
           touchedIds.add(patch.slotId);
           touchedMeta.set(patch.slotId, {
             patchType: patch.patchType,
             reason: patch.reason,
+            patch,
+            prePatchTimetable,
+            prePatchUnavailable: stepUnavailable,
           });
+
+          const idx = stepTimetable.findIndex((s) => s.id === patch.slotId);
+          if (idx >= 0) {
+            stepTimetable[idx] = {
+              ...stepTimetable[idx],
+              period: patch.newPeriod,
+              faculty: patch.newFaculty,
+              room: patch.newRoom,
+              status: patch.patchType,
+            };
+          }
         }
+
+        runningState = result.state;
       }
 
       const nextVerification = verifyZeroClashes(
@@ -206,6 +252,9 @@ export function ClassRescueApp() {
           repairStatus: previouslyChangedIds.has(afterSlot.id)
             ? "repaired"
             : "new",
+          patch: meta.patch,
+          prePatchTimetable: meta.prePatchTimetable,
+          prePatchUnavailable: meta.prePatchUnavailable,
         });
       }
 

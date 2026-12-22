@@ -3,6 +3,7 @@ import {
   type Disruption,
   type PatchType,
   type Period,
+  type SlotPatch,
   type TimetableSlot,
   type TimetableState,
   type UnavailableConstraints,
@@ -26,6 +27,9 @@ export interface SlotChangeRecord {
   newRoom: string;
   reason: string;
   repairStatus: RepairStatus;
+  patch?: SlotPatch;
+  prePatchTimetable?: TimetableSlot[];
+  prePatchUnavailable?: UnavailableConstraints;
 }
 
 export interface CommandLogEntry {
