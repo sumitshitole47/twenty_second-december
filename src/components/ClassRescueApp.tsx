@@ -167,11 +167,12 @@ export function ClassRescueApp() {
           : null;
       return {
         stepIndex: idx,
-        label: idx === 0 ? "STEP 00: BASELINE" : `STEP ${padded}`,
+        label: idx === 0 ? "Start of Day" : `Step ${padded}`,
         detail:
           idx === 0
             ? "Original clash-free timetable"
-            : lastEntry?.rawMessage ?? `${snap.state.history.length} disruption(s)`,
+            : lastEntry?.rawMessage ??
+              `${snap.state.history.length} ${snap.state.history.length === 1 ? "change" : "changes"}`,
         disruptionCount: snap.state.history.length,
         isLive: false,
       };
@@ -182,8 +183,8 @@ export function ClassRescueApp() {
       commandLog.length > 0 ? commandLog[commandLog.length - 1] : null;
     steps.push({
       stepIndex: liveIdx,
-      label: `STEP ${livePadded}: LIVE`,
-      detail: liveEntry?.rawMessage ?? "Current live state",
+      label: `Step ${livePadded}: Today`,
+      detail: liveEntry?.rawMessage ?? "Current schedule",
       disruptionCount: timetableState.history.length,
       isLive: true,
     });
@@ -561,7 +562,7 @@ export function ClassRescueApp() {
       const parsed: ParseResult = {
         status: "parsed",
         parserMode: "local-fallback",
-        fallbackReason: "Loaded from Stress Test Heatmap",
+        fallbackReason: "Loaded from Backup Readiness Check",
         disruptions: [
           {
             ...disruption,
@@ -610,7 +611,7 @@ export function ClassRescueApp() {
         setFallbackReason(plan.parsed.fallbackReason);
         setTimeMachineIndex(null);
         setInfoMessage(
-          `Loaded stress test scenario from Baseline: ${disruption.entityName} full-day failure.`
+          `Loaded backup check from original timetable: ${disruption.entityName} unavailable all day.`
         );
         return;
       }
@@ -629,7 +630,7 @@ export function ClassRescueApp() {
       if (!plan) return;
       commitPlan(plan);
       setInfoMessage(
-        `Loaded stress test scenario on Current State: ${disruption.entityName} full-day failure.`
+        `Loaded backup check on current timetable: ${disruption.entityName} unavailable all day.`
       );
     },
     [commitPlan, computePlan, isTimeMachineReadOnly, timetableState.unavailable]

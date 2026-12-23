@@ -660,6 +660,155 @@ function runTests(): void {
     );
   });
 
+  // Hinglish & Minglish tests
+  console.log("\n-- Hinglish & Minglish Tests --");
+
+  runCase('H1. "Patil sir 11 nantar nahit" -> Patil ["11-12", "12-1"]', () => {
+    const res = parseDisruptionFallback(
+      "Patil sir 11 nantar nahit",
+      knownTeachers,
+      knownRooms
+    );
+    assertParsedDisruptions(
+      res,
+      [{ entityType: "teacher", entityName: "Patil", affectedPeriods: ["11-12", "12-1"] }],
+      "local-fallback",
+      "H1"
+    );
+  });
+
+  runCase('H2. "Patil sir 11 baje ke baad nahi aayenge" -> Patil ["11-12", "12-1"]', () => {
+    const res = parseDisruptionFallback(
+      "Patil sir 11 baje ke baad nahi aayenge",
+      knownTeachers,
+      knownRooms
+    );
+    assertParsedDisruptions(
+      res,
+      [{ entityType: "teacher", entityName: "Patil", affectedPeriods: ["11-12", "12-1"] }],
+      "local-fallback",
+      "H2"
+    );
+  });
+
+  runCase('H3. "Lab 2 che PC aaj band aahet" -> Lab 2 ["10-11", "11-12", "12-1"]', () => {
+    const res = parseDisruptionFallback(
+      "Lab 2 che PC aaj band aahet",
+      knownTeachers,
+      knownRooms
+    );
+    assertParsedDisruptions(
+      res,
+      [{ entityType: "lab", entityName: "Lab 2", affectedPeriods: ["10-11", "11-12", "12-1"] }],
+      "local-fallback",
+      "H3"
+    );
+  });
+
+  runCase('H4. "Lab 2 ke PCs aaj kharab hai" -> Lab 2 ["10-11", "11-12", "12-1"]', () => {
+    const res = parseDisruptionFallback(
+      "Lab 2 ke PCs aaj kharab hai",
+      knownTeachers,
+      knownRooms
+    );
+    assertParsedDisruptions(
+      res,
+      [{ entityType: "lab", entityName: "Lab 2", affectedPeriods: ["10-11", "11-12", "12-1"] }],
+      "local-fallback",
+      "H4"
+    );
+  });
+
+  runCase('H5. "Kulkarni madam aaj divasbhar suttiwar aahet" -> Kulkarni ["10-11", "11-12", "12-1"] & mentionsOtherDay false', () => {
+    const msg = "Kulkarni madam aaj divasbhar suttiwar aahet";
+    assert.equal(mentionsOtherDay(msg), false, "Kulkarni must never trigger \\bkal\\b other-day guard");
+    const res = parseDisruptionFallback(msg, knownTeachers, knownRooms);
+    assertParsedDisruptions(
+      res,
+      [{ entityType: "teacher", entityName: "Kulkarni", affectedPeriods: ["10-11", "11-12", "12-1"] }],
+      "local-fallback",
+      "H5"
+    );
+  });
+
+  runCase('H6. "Joshi sir 12 te 1 busy aahet" -> Joshi ["12-1"]', () => {
+    const res = parseDisruptionFallback(
+      "Joshi sir 12 te 1 busy aahet",
+      knownTeachers,
+      knownRooms
+    );
+    assertParsedDisruptions(
+      res,
+      [{ entityType: "teacher", entityName: "Joshi", affectedPeriods: ["12-1"] }],
+      "local-fallback",
+      "H6"
+    );
+  });
+
+  runCase('H7. "Sab labs aaj band hai" -> Lab 1 + Lab 2 ["10-11", "11-12", "12-1"]', () => {
+    const res = parseDisruptionFallback(
+      "Sab labs aaj band hai",
+      knownTeachers,
+      knownRooms
+    );
+    assertParsedDisruptions(
+      res,
+      [
+        { entityType: "lab", entityName: "Lab 1", affectedPeriods: ["10-11", "11-12", "12-1"] },
+        { entityType: "lab", entityName: "Lab 2", affectedPeriods: ["10-11", "11-12", "12-1"] },
+      ],
+      "local-fallback",
+      "H7"
+    );
+  });
+
+  runCase('H8. "Donhi labs aaj band aahet" -> Lab 1 + Lab 2 ["10-11", "11-12", "12-1"]', () => {
+    const res = parseDisruptionFallback(
+      "Donhi labs aaj band aahet",
+      knownTeachers,
+      knownRooms
+    );
+    assertParsedDisruptions(
+      res,
+      [
+        { entityType: "lab", entityName: "Lab 1", affectedPeriods: ["10-11", "11-12", "12-1"] },
+        { entityType: "lab", entityName: "Lab 2", affectedPeriods: ["10-11", "11-12", "12-1"] },
+      ],
+      "local-fallback",
+      "H8"
+    );
+  });
+
+  runCase('H9. "Patil sir udya suttiwar aahet" -> OTHER_DAY_CLARIFICATION', () => {
+    const msg = "Patil sir udya suttiwar aahet";
+    assert.equal(mentionsOtherDay(msg), true);
+    const res = parseDisruptionFallback(msg, knownTeachers, knownRooms);
+    const question = assertAmbiguous(res, "local-fallback", "H9");
+    assert.equal(question, OTHER_DAY_CLARIFICATION);
+  });
+
+  runCase('H10. "Patil sir kal chutti pe hai" -> OTHER_DAY_CLARIFICATION', () => {
+    const msg = "Patil sir kal chutti pe hai";
+    assert.equal(mentionsOtherDay(msg), true);
+    const res = parseDisruptionFallback(msg, knownTeachers, knownRooms);
+    const question = assertAmbiguous(res, "local-fallback", "H10");
+    assert.equal(question, OTHER_DAY_CLARIFICATION);
+  });
+
+  runCase('H11. "Patil sir suttiwar aahet" (no time) -> ambiguous clarification', () => {
+    const res = parseDisruptionFallback(
+      "Patil sir suttiwar aahet",
+      knownTeachers,
+      knownRooms
+    );
+    const question = assertAmbiguous(res, "local-fallback", "H11");
+    assert.match(
+      question,
+      /when|period|time|from|10-11|11-12|12-1|all day/i,
+      `H11: clarificationQuestion should ask for time/periods, got "${question}"`
+    );
+  });
+
   console.log(`\nSummary: ${passed} passed, ${failed} failed.`);
   if (failed > 0) {
     process.exitCode = 1;

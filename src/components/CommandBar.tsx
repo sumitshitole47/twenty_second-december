@@ -104,6 +104,14 @@ const INTENT_DOT_CLASS: Record<QuickScenario["intent"], string> = {
   ambiguous: "bg-[#FEF3C7]",
 };
 
+const FRIENDLY_SCENARIO_LABELS: Record<string, string> = {
+  "patil-after-11": "Patil sir out after 11",
+  "lab2-down": "Lab 2 PCs down",
+  "repair-joshi": "Joshi sir also out",
+  "all-labs-down": "All labs down",
+  "ambiguous-someone": "Unclear request",
+};
+
 export function CommandBar({
   inputValue,
   onInputChange,
@@ -167,7 +175,7 @@ export function CommandBar({
     const recognition = new RecognitionCtor();
     recognition.continuous = false;
     recognition.interimResults = true;
-    recognition.lang = navigator.language || "en-US";
+    recognition.lang = "en-IN";
 
     recognition.onstart = () => {
       setIsListening(true);
@@ -222,19 +230,19 @@ export function CommandBar({
 
   return (
     <section
-      aria-label="Disruption command input"
+      aria-label="Schedule change input"
       className="brutal-card p-4 sm:p-5"
     >
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
         <label
           htmlFor="dispatch-input"
-          className="font-mono text-[11px] font-bold uppercase tracking-wider text-[#111111]"
+          className="font-mono text-[11px] font-bold tracking-wider text-[#111111]"
         >
-          DISPATCH COMMAND // NATURAL LANGUAGE INPUT
+          What changed today?
         </label>
         {clarificationQuestion && (
-          <span className="inline-flex items-center border border-[#111111] bg-[#FEF3C7] px-2 py-0.5 font-mono text-[10px] font-bold uppercase text-[#92400E]">
-            AWAITING CLARIFICATION
+          <span className="inline-flex items-center border border-[#111111] bg-[#FEF3C7] px-2 py-0.5 font-mono text-[10px] font-bold text-[#92400E]">
+            Need a quick detail
           </span>
         )}
       </div>
@@ -253,10 +261,10 @@ export function CommandBar({
             maxLength={500}
             placeholder={
               disabled
-                ? "Time Machine active (read-only) — click Return to Live to dispatch"
+                ? "Viewing history (read-only) — click Back to Today to make changes"
                 : isListening
-                  ? "Listening... speak your disruption command"
-                  : "Describe what went wrong — e.g. Patil sir won't be there post 11"
+                  ? "Listening... say what changed today"
+                  : 'Type in English, Hinglish, or Minglish — e.g., "Patil sir 11 nantar nahit" or "Lab 2 PCs kharab hai"'
             }
             className="min-w-0 flex-1 border-2 border-[#111111] bg-[#FFFDF8] px-3.5 py-3 font-mono text-sm text-[#111111] placeholder:text-[#111111]/45 focus:bg-[#FFFDF8] focus:outline-none focus:ring-2 focus:ring-[#FF4F00] focus:ring-offset-0 disabled:opacity-60"
           />
@@ -270,11 +278,11 @@ export function CommandBar({
               title={
                 isListening
                   ? "Click to stop listening"
-                  : "Speak disruption command (Web Speech API)"
+                  : "Speak what changed today"
               }
               onClick={handleToggleVoice}
               className={[
-                "brutal-btn inline-flex shrink-0 items-center justify-center gap-1.5 px-3 py-3 font-mono text-[11px] font-bold uppercase tracking-wider disabled:opacity-60",
+                "brutal-btn inline-flex shrink-0 items-center justify-center gap-1.5 px-3 py-3 font-mono text-[11px] font-bold tracking-wider disabled:opacity-60",
                 isListening
                   ? "animate-pulse bg-[#E11D48] text-[#FFFDF8]"
                   : "bg-[#FFFDF8] text-[#111111] hover:bg-[#FEF3C7]",
@@ -283,7 +291,7 @@ export function CommandBar({
               {isListening ? (
                 <>
                   <MicOff className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  <span className="hidden sm:inline">LISTENING...</span>
+                  <span className="hidden sm:inline">Listening...</span>
                 </>
               ) : (
                 <Mic className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -296,7 +304,7 @@ export function CommandBar({
           {onDispatchModeChange && (
             <div
               role="group"
-              aria-label="Dispatch mode"
+              aria-label="Choose Apply Now or Preview First"
               className="inline-flex shrink-0 border-2 border-[#111111] bg-[#F4F1EA] shadow-[3px_3px_0px_#111111]"
             >
               <button
@@ -305,14 +313,14 @@ export function CommandBar({
                 aria-pressed={!isPreviewMode}
                 onClick={() => onDispatchModeChange("live")}
                 className={[
-                  "inline-flex items-center gap-1 px-2.5 py-2 font-mono text-[11px] font-bold uppercase tracking-wider transition-colors disabled:opacity-60",
+                  "inline-flex items-center gap-1 px-2.5 py-2 font-mono text-[11px] font-bold tracking-wide transition-colors disabled:opacity-60",
                   !isPreviewMode
                     ? "bg-[#111111] text-[#FFFDF8]"
                     : "bg-[#FFFDF8] text-[#111111] hover:bg-[#F4F1EA]",
                 ].join(" ")}
               >
                 <Zap className="h-3 w-3 shrink-0" aria-hidden="true" />
-                <span>LIVE</span>
+                <span>Apply Now</span>
               </button>
               <button
                 type="button"
@@ -320,14 +328,14 @@ export function CommandBar({
                 aria-pressed={isPreviewMode}
                 onClick={() => onDispatchModeChange("preview")}
                 className={[
-                  "inline-flex items-center gap-1 border-l-2 border-[#111111] px-2.5 py-2 font-mono text-[11px] font-bold uppercase tracking-wider transition-colors disabled:opacity-60",
+                  "inline-flex items-center gap-1 border-l-2 border-[#111111] px-2.5 py-2 font-mono text-[11px] font-bold tracking-wide transition-colors disabled:opacity-60",
                   isPreviewMode
                     ? "bg-[#0047AB] text-[#FFFDF8]"
                     : "bg-[#FFFDF8] text-[#111111] hover:bg-[#DBEAFE]",
                 ].join(" ")}
               >
                 <Eye className="h-3 w-3 shrink-0" aria-hidden="true" />
-                <span>PREVIEW</span>
+                <span>Preview First</span>
               </button>
             </div>
           )}
@@ -336,23 +344,23 @@ export function CommandBar({
             type="submit"
             disabled={controlsDisabled || inputValue.trim().length === 0}
             className={[
-              "brutal-btn inline-flex flex-1 shrink-0 items-center justify-center gap-2 px-5 py-3 font-mono text-xs font-bold uppercase tracking-wider text-[#FFFDF8] sm:flex-initial sm:text-sm",
+              "brutal-btn inline-flex flex-1 shrink-0 items-center justify-center gap-2 px-5 py-3 font-mono text-xs font-bold tracking-wide text-[#FFFDF8] sm:flex-initial sm:text-sm",
               isPreviewMode ? "bg-[#0047AB]" : "bg-[#FF4F00]",
             ].join(" ")}
           >
             {isLoading ? (
               <>
                 <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                <span>{isPreviewMode ? "PREVIEWING..." : "DISPATCHING..."}</span>
+                <span>{isPreviewMode ? "Checking..." : "Finding a fix..."}</span>
               </>
             ) : isPreviewMode ? (
               <>
                 <Eye className="h-4 w-4" aria-hidden="true" />
-                <span>PREVIEW FIX</span>
+                <span>Preview Fix</span>
               </>
             ) : (
               <>
-                <span>DISPATCH FIX</span>
+                <span>Find a Fix</span>
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </>
             )}
@@ -370,10 +378,10 @@ export function CommandBar({
         </p>
       )}
 
-      {/* Judge Quick-Test Scenario Pills */}
+      {/* Quick-Example Scenario Pills */}
       <div className="mt-3.5 flex flex-wrap items-center gap-2">
-        <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-[#111111]/65">
-          QUICK TEST:
+        <span className="font-mono text-[10px] font-bold tracking-wider text-[#111111]/65">
+          Try Examples:
         </span>
         {QUICK_SCENARIOS.map((scenario) => (
           <button
@@ -381,7 +389,7 @@ export function CommandBar({
             type="button"
             disabled={controlsDisabled}
             onClick={() => onScenarioClick(scenario)}
-            title={`Dispatch: "${scenario.prompt}"`}
+            title={`Try: "${scenario.prompt}"`}
             className="brutal-btn-sm inline-flex items-center gap-1.5 bg-[#FFFDF8] px-2.5 py-1 font-mono text-[11px] font-bold text-[#111111] hover:bg-[#F4F1EA]"
           >
             <span
@@ -389,7 +397,8 @@ export function CommandBar({
               className={`inline-block h-2 w-2 border border-[#111111] ${INTENT_DOT_CLASS[scenario.intent]}`}
             />
             <span>
-              {scenario.badge} {scenario.label}
+              {scenario.badge}{" "}
+              {FRIENDLY_SCENARIO_LABELS[scenario.id] ?? scenario.label}
             </span>
           </button>
         ))}
@@ -418,14 +427,14 @@ export function CommandBar({
                 aria-hidden="true"
               />
               <div>
-                <p className="font-mono text-[11px] font-bold uppercase tracking-wider text-[#92400E]">
-                  CLARIFICATION NEEDED — TIMETABLE UNCHANGED
+                <p className="font-mono text-[11px] font-bold tracking-wide text-[#92400E]">
+                  Need one quick detail — Timetable unchanged
                 </p>
                 <p className="mt-1 font-sans text-sm font-medium text-[#111111]">
                   {clarificationQuestion}
                 </p>
                 <p className="mt-1 font-mono text-[11px] text-[#111111]/75">
-                  Reply in the box above (for example: &ldquo;Patil sir after 11&rdquo; or &ldquo;after 11&rdquo;).
+                  Reply in the box above (for example: &ldquo;Patil sir after 11&rdquo; or &ldquo;Patil sir 11 nantar nahit&rdquo;).
                 </p>
               </div>
             </div>
@@ -461,8 +470,8 @@ export function CommandBar({
                 aria-hidden="true"
               />
               <div>
-                <p className="font-mono text-[11px] font-bold uppercase tracking-wider text-[#92400E]">
-                  TIMETABLE UNCHANGED
+                <p className="font-mono text-[11px] font-bold tracking-wide text-[#92400E]">
+                  No change needed — Timetable unchanged
                 </p>
                 <p className="mt-1 font-sans text-sm font-medium text-[#111111]">
                   {infoMessage}
@@ -502,8 +511,8 @@ export function CommandBar({
                 aria-hidden="true"
               />
               <div>
-                <p className="font-mono text-[11px] font-bold uppercase tracking-wider">
-                  DISPATCH ERROR — TIMETABLE UNCHANGED
+                <p className="font-mono text-[11px] font-bold tracking-wide">
+                  Something went wrong — Timetable unchanged
                 </p>
                 <p className="mt-1 font-mono text-xs leading-relaxed">
                   {errorMessage}

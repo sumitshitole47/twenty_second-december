@@ -45,6 +45,7 @@ const HONORIFIC_WORDS = new Set([
   "ma'am",
   "maam",
   "madam",
+  "tai",
   "prof",
   "dr",
   "mr",
@@ -197,6 +198,52 @@ const FUZZY_STOPWORDS = new Set([
   "world",
   "would",
   "wrong",
+  // Hinglish & Minglish stopwords to prevent false fuzzy teacher matches
+  "aahe",
+  "aahet",
+  "aajcha",
+  "aajche",
+  "aajari",
+  "aayenge",
+  "adhi",
+  "akra",
+  "baad",
+  "baje",
+  "band",
+  "bimar",
+  "chalat",
+  "chhutti",
+  "chutti",
+  "divas",
+  "divasbhar",
+  "donhi",
+  "dusra",
+  "kaam",
+  "kharab",
+  "labs",
+  "nahi",
+  "nahit",
+  "nahiye",
+  "nantar",
+  "pahila",
+  "pasun",
+  "pehla",
+  "pehle",
+  "poora",
+  "pura",
+  "purn",
+  "rahe",
+  "saare",
+  "sagle",
+  "sarva",
+  "shevatcha",
+  "sutti",
+  "sutivar",
+  "suttiwar",
+  "tisra",
+  "vajlyanantar",
+  "yenar",
+  "zalay",
 ]);
 
 const PROMPT_INJECTION_PATTERNS: RegExp[] = [
@@ -259,6 +306,8 @@ const DAY_OF_MONTH_PATTERN = "(?:0?[1-9]|[12]\\d|3[01])(?:st|nd|rd|th)?";
 
 const OTHER_DAY_PATTERNS: RegExp[] = [
   /\b(?:tomorrow|yesterday|next\s+week|next\s+month|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/i,
+  // Hinglish & Minglish non-today words (strict word boundaries so e.g. \bkal\b never matches "Kulkarni")
+  /\b(?:kal|parso|parson|udya|udyaa|parva|pudhchya|agla\s+din|agle\s+din|somvar|mangalvar|budhvar|guruvar|shukravar|shanivar)\b/i,
   // Numeric calendar dates (YYYY-MM-DD, YYYY/MM/DD, DD/MM(/YYYY), DD-MM-YY(YY), DD.MM.YY(YY)).
   // Two-part hyphenated values like 10-11, 11-12, 12-1 are valid timetable periods and must not match.
   /\b\d{4}[/.-](?:0?[1-9]|1[0-2])[/.-](?:0?[1-9]|[12]\d|3[01])\b/,
@@ -286,10 +335,10 @@ const GENERIC_PLACEHOLDER_PATTERNS: RegExp[] = [
 ];
 
 const UNAVAILABILITY_CUE_PATTERN =
-  /\b(?:leave|absent|sick|ill|unwell|down|broken|dead|power|outage|maintenance|booked|occupied|seminar|unavailable|cancelled|canceled|won['’]?t\s+be|wont\s+be|will\s+not\s+be|not\s+available|not\s+coming|not\s+working|isn['’]?t\s+working|isnt\s+working|aren['’]?t\s+working|arent\s+working|stopped\s+working|not\s+responding|out\s+of\s+order|out\s+of\s+service|out\s+of\s+station|out\s+of\s+town|out\s+of|busy|repair|faulty|crash(?:ed|ing)?|issues?|problem|offline|closed|locked|unusable|inaccessible|emergency|fever|hospitalized|medical)\b/i;
+  /\b(?:leave|absent|sick|ill|unwell|down|broken|dead|power|outage|maintenance|booked|occupied|seminar|unavailable|cancelled|canceled|won['’]?t\s+be|wont\s+be|will\s+not\s+be|not\s+available|not\s+coming|not\s+working|isn['’]?t\s+working|isnt\s+working|aren['’]?t\s+working|arent\s+working|stopped\s+working|not\s+responding|out\s+of\s+order|out\s+of\s+service|out\s+of\s+station|out\s+of\s+town|out\s+of|busy|repair|faulty|crash(?:ed|ing)?|issues?|problem|offline|closed|locked|unusable|inaccessible|emergency|fever|hospitalized|medical|chutti|chhutti|sutti|sutivar|suttiwar|nahi\s+yenar|yenar\s+nahit|nahi\s+aayenge|nahi\s+aa\s+rahe|nahit|nahiye|band\s+aahe|band\s+aahet|band\s+ahe|band\s+hai|kharab|chalat\s+nahi|kaam\s+nahi|aajari|bimar)\b/i;
 
 const FULL_DAY_PATTERN =
-  /\b(?:today|all\s+day|full\s+day|whole\s+day|entire\s+day|all\s+(?:3|three)\s+periods?|all\s+periods?|all\s+slots?)\b/i;
+  /\b(?:today|all\s+day|full\s+day|whole\s+day|entire\s+day|all\s+(?:3|three)\s+periods?|all\s+periods?|all\s+slots?|poora\s+din|pura\s+din|purn\s+divas|divasbhar|sagle\s+lectures?|sarva\s+lectures?|aajcha|aajche|aaj\s+ke|aaj)\b/i;
 
 const PURE_FILLER_TOKENS = new Set([
   "also",
@@ -304,6 +353,7 @@ const PURE_FILLER_TOKENS = new Set([
   "maam",
   "ma'am",
   "madam",
+  "tai",
   "prof",
   "dr",
   "mr",
@@ -609,33 +659,33 @@ const TIME_RULES: ReadonlyArray<{ pattern: RegExp; periods: Period[] }> = [
   // Multi-slot explicit ranges (check longest / most specific first)
   {
     pattern:
-      /\b(?:from\s+|between\s+|at\s+|for\s+)?10(?::00)?\s*(?:am)?\s*(?:-|to)\s*(?:1|13)(?::00)?\s*(?:pm)?\b/gi,
+      /\b(?:from\s+|between\s+|at\s+|for\s+)?10(?::00)?\s*(?:am)?\s*(?:-|to|se|te)\s*(?:1|13)(?::00)?\s*(?:pm)?\b/gi,
     periods: ["10-11", "11-12", "12-1"],
   },
   {
     pattern:
-      /\b(?:from\s+|between\s+|at\s+|for\s+)?10(?::00)?\s*(?:am)?\s*(?:-|to)\s*12(?::00)?\s*(?:pm)?\b/gi,
+      /\b(?:from\s+|between\s+|at\s+|for\s+)?10(?::00)?\s*(?:am)?\s*(?:-|to|se|te)\s*12(?::00)?\s*(?:pm)?\b/gi,
     periods: ["10-11", "11-12"],
   },
   {
     pattern:
-      /\b(?:from\s+|between\s+|at\s+|for\s+)?11(?::00)?\s*(?:am)?\s*(?:-|to)\s*(?:1|13)(?::00)?\s*(?:pm)?\b/gi,
+      /\b(?:from\s+|between\s+|at\s+|for\s+)?11(?::00)?\s*(?:am)?\s*(?:-|to|se|te)\s*(?:1|13)(?::00)?\s*(?:pm)?\b/gi,
     periods: ["11-12", "12-1"],
   },
   // Single-slot explicit ranges
   {
     pattern:
-      /\b(?:from\s+|between\s+|at\s+|for\s+)?10(?::00)?\s*(?:am)?\s*(?:-|to)\s*11(?::00)?\s*(?:am)?\b/gi,
+      /\b(?:from\s+|between\s+|at\s+|for\s+)?10(?::00)?\s*(?:am)?\s*(?:-|to|se|te)\s*11(?::00)?\s*(?:am)?\b/gi,
     periods: ["10-11"],
   },
   {
     pattern:
-      /\b(?:from\s+|between\s+|at\s+|for\s+)?11(?::00)?\s*(?:am)?\s*(?:-|to)\s*12(?::00)?\s*(?:pm)?\b/gi,
+      /\b(?:from\s+|between\s+|at\s+|for\s+)?11(?::00)?\s*(?:am)?\s*(?:-|to|se|te)\s*12(?::00)?\s*(?:pm)?\b/gi,
     periods: ["11-12"],
   },
   {
     pattern:
-      /\b(?:from\s+|between\s+|at\s+|for\s+)?12(?::00)?\s*(?:pm)?\s*(?:-|to)\s*(?:1|13)(?::00)?\s*(?:pm)?\b/gi,
+      /\b(?:from\s+|between\s+|at\s+|for\s+)?12(?::00)?\s*(?:pm)?\s*(?:-|to|se|te)\s*(?:1|13)(?::00)?\s*(?:pm)?\b/gi,
     periods: ["12-1"],
   },
   // Open-ended phrases
@@ -646,26 +696,41 @@ const TIME_RULES: ReadonlyArray<{ pattern: RegExp; periods: Period[] }> = [
   },
   {
     pattern:
-      /\b(?:after|post|from|since)\s+11(?::00)?\s*(?:am)?(?:\s+onwards?)?\b|\b11(?::00)?\s*(?:am)?\s+onwards?\b/gi,
+      /\b(?:after|post|from|since)\s+11(?::00)?\s*(?:am)?(?:\s+onwards?)?\b|\b11(?::00)?\s*(?:am)?\s+(?:onwards?|baje\s+ke\s+baad|ke\s+baad|nantar|vajlyanantar|pasun)\b|\bakra\s+nantar\b/gi,
     periods: ["11-12", "12-1"],
   },
   {
     pattern:
-      /\b(?:after|post|from|since)\s+12(?::00)?\s*(?:pm)?(?:\s+onwards?)?\b|\b12(?::00)?\s*(?:pm)?\s+onwards?\b/gi,
+      /\b(?:after|post|from|since)\s+12(?::00)?\s*(?:pm)?(?:\s+onwards?)?\b|\b12(?::00)?\s*(?:pm)?\s+(?:onwards?|baje\s+ke\s+baad|ke\s+baad|nantar|vajlyanantar|pasun)\b/gi,
     periods: ["12-1"],
   },
   {
-    pattern: /\b(?:before|till|until|up\s*to|upto)\s+11(?::00)?\s*(?:am)?\b/gi,
+    pattern:
+      /\b(?:before|till|until|up\s*to|upto)\s+11(?::00)?\s*(?:am)?\b|\b11(?::00)?\s*(?:am)?\s+(?:(?:baje\s+)?se\s+pehle|adhi)\b/gi,
     periods: ["10-11"],
   },
   {
-    pattern: /\b(?:before|till|until|up\s*to|upto)\s+12(?::00)?\s*(?:pm)?\b/gi,
+    pattern:
+      /\b(?:before|till|until|up\s*to|upto)\s+12(?::00)?\s*(?:pm)?\b|\b12(?::00)?\s*(?:pm)?\s+(?:(?:baje\s+)?se\s+pehle|adhi)\b/gi,
     periods: ["10-11", "11-12"],
   },
   {
     pattern:
       /\b(?:before|till|until|up\s*to|upto)\s+(?:1|13)(?::00)?\s*(?:pm)?\b/gi,
     periods: ["10-11", "11-12", "12-1"],
+  },
+  // Ordinal / named lecture phrases (Hinglish & Minglish)
+  {
+    pattern: /\b(?:pehla|pahila)(?:\s+lecture)?\b/gi,
+    periods: ["10-11"],
+  },
+  {
+    pattern: /\bdusra(?:\s+lecture)?\b/gi,
+    periods: ["11-12"],
+  },
+  {
+    pattern: /\b(?:tisra|shevatcha)(?:\s+lecture)?\b|\blast\s+lecture\b/gi,
+    periods: ["12-1"],
   },
   // Single-hour references ("at 10", "at 11", "at 12")
   {
@@ -683,7 +748,7 @@ const TIME_RULES: ReadonlyArray<{ pattern: RegExp; periods: Period[] }> = [
 ];
 
 const OUT_OF_RANGE_TIME_PATTERNS: RegExp[] = [
-  /\b\d{1,2}(?::\d{2})?\s*(?:-|to)\s*\d{1,2}(?::\d{2})?\b/i,
+  /\b\d{1,2}(?::\d{2})?\s*(?:-|to|se|te)\s*\d{1,2}(?::\d{2})?\b/i,
   /\b(?:after|post|from|since|before|till|until|up\s*to|upto|at|around|by)\s+\d{1,2}(?::\d{2})?\b/i,
   /\b\d{1,2}(?::\d{2})?\s+onwards?\b/i,
   /\b\d{1,2}\s*(?:am|pm)\b/i,
@@ -789,18 +854,39 @@ function extractEntitiesFromClause(
     if (!foundMap.has(key)) foundMap.set(key, entity);
   };
 
-  // 1. Match known rooms/labs (with optional "room"/"no." prefix or compact "lab2")
+  // 0. Expand Hinglish/Minglish "all/both labs" phrases to known labs
+  const allLabsRegex = /\b(?:sarva|sagle|sab|saare|donhi)\s+labs?\b/gi;
+  if (allLabsRegex.test(working)) {
+    for (const room of knownRooms) {
+      const resolved = getKnownEntityType(room, knownTeachers, knownRooms);
+      if (resolved?.entityType === "lab") {
+        addEntity(resolved);
+      }
+    }
+    working = working.replace(
+      /\b(?:sarva|sagle|sab|saare|donhi)\s+labs?\b/gi,
+      " "
+    );
+  }
+
+  // 1. Match known rooms/labs (with optional "room"/"no." prefix, compact "lab2", or "lab ek/don/do")
   for (const room of knownRooms) {
     const resolved = getKnownEntityType(room, knownTeachers, knownRooms);
     if (!resolved) continue;
 
     const labMatch = /^lab\s+(\d+)$/i.exec(room);
     if (labMatch) {
-      const regex = new RegExp(`\\blab\\s*${labMatch[1]}\\b`, "gi");
+      const numPattern =
+        labMatch[1] === "1"
+          ? "(?:1|ek)"
+          : labMatch[1] === "2"
+            ? "(?:2|don|do)"
+            : escapeRegExp(labMatch[1]);
+      const regex = new RegExp(`\\blab\\s*${numPattern}\\b`, "gi");
       if (regex.test(working)) {
         addEntity(resolved);
         working = working.replace(
-          new RegExp(`\\blab\\s*${labMatch[1]}\\b`, "gi"),
+          new RegExp(`\\blab\\s*${numPattern}\\b`, "gi"),
           " "
         );
       }
@@ -865,7 +951,7 @@ function extractEntitiesFromClause(
   }
 
   const trailingHonorificRegex =
-    /\b([a-z][a-z'-]*)\s+(?:sir|ma['’]?am|maam|madam)\b/gi;
+    /\b([a-z][a-z'-]*)\s+(?:sir|ma['’]?am|maam|madam|tai)\b/gi;
   const trailingReplacements: Array<{ full: string }> = [];
   while ((honorificMatch = trailingHonorificRegex.exec(working)) !== null) {
     const candidate = honorificMatch[1];

@@ -39,10 +39,63 @@ interface ReasoningPanelProps {
   timetable: TimetableSlot[];
 }
 
+function formatCandidateReason(reason: string): string {
+  const trimmed = reason.trim();
+  if (trimmed === "unavailable") return "Not available today";
+  if (trimmed === "not a lab room") return "Not a computer lab";
+  if (trimmed === "lab room (lecture needs classroom)") {
+    return "Computer lab (class needs a regular room)";
+  }
+  if (trimmed === "available in free pool") return "Free in this period";
+  if (trimmed === "kept (still valid in this period)") {
+    return "Kept (still free in this period)";
+  }
+  if (trimmed === "kept (free in rescheduled period)") {
+    return "Kept (free in the new period)";
+  }
+  if (trimmed === "chosen (first valid free teacher)") {
+    return "Selected (first free teacher)";
+  }
+  if (trimmed === "chosen (first valid free lab room)") {
+    return "Selected (first free computer lab)";
+  }
+  if (trimmed === "chosen (first valid free room)") {
+    return "Selected (first free room)";
+  }
+
+  const teachingMatch = /^busy \(teaching (.+)\)$/i.exec(trimmed);
+  if (teachingMatch) return `Already teaching ${teachingMatch[1]}`;
+
+  const hostingMatch = /^busy \(hosting (.+)\)$/i.exec(trimmed);
+  if (hostingMatch) return `Already used by ${hostingMatch[1]}`;
+
+  if (/^not in free pool for /i.test(trimmed)) {
+    return "Not free in this period";
+  }
+
+  const lowerPriorityMatch = /^eligible — lower priority than (.+)$/i.exec(
+    trimmed
+  );
+  if (lowerPriorityMatch) return `Free (picked ${lowerPriorityMatch[1]} first)`;
+
+  const blockedRoomMatch = /^valid at (.+) \(blocked by room shortage\)$/i.exec(
+    trimmed
+  );
+  if (blockedRoomMatch) return `Free at ${blockedRoomMatch[1]} (no free room)`;
+
+  const blockedFacultyMatch =
+    /^valid at (.+) \(blocked by faculty shortage\)$/i.exec(trimmed);
+  if (blockedFacultyMatch) {
+    return `Free at ${blockedFacultyMatch[1]} (no free teacher)`;
+  }
+
+  return trimmed;
+}
+
 function getPatchBadgeConfig(patchType: SlotChangeRecord["patchType"]) {
   if (patchType === "swapped") {
     return {
-      label: "SWAPPED",
+      label: "Substitute",
       className: "bg-[#B8F229] text-[#111111]",
       rowAccent: "bg-[#FFFDF8]",
       Icon: ArrowLeftRight,
@@ -50,14 +103,14 @@ function getPatchBadgeConfig(patchType: SlotChangeRecord["patchType"]) {
   }
   if (patchType === "rescheduled") {
     return {
-      label: "RESCHEDULED",
+      label: "Moved",
       className: "bg-[#DBEAFE] text-[#1D4ED8]",
       rowAccent: "bg-[#F8FBFF]",
       Icon: CalendarClock,
     };
   }
   return {
-    label: "UNSOLVABLE",
+    label: "Needs Help",
     className: "bg-[#E11D48] text-[#FFFDF8]",
     rowAccent: "bg-[#FFF5F7]",
     Icon: AlertOctagon,
@@ -67,20 +120,20 @@ function getPatchBadgeConfig(patchType: SlotChangeRecord["patchType"]) {
 function getRepairBadgeConfig(status: RepairStatus) {
   if (status === "repaired") {
     return {
-      label: "REPAIRED EARLIER FIX",
+      label: "Updated Earlier Fix",
       className: "border-2 border-[#111111] bg-[#FF4F00] text-[#FFFDF8]",
       Icon: RefreshCw,
     };
   }
   if (status === "preserved") {
     return {
-      label: "PRESERVED",
+      label: "Unchanged",
       className: "border border-[#111111] bg-[#B8F229] text-[#111111]",
       Icon: ShieldCheck,
     };
   }
   return {
-    label: "NEW PATCH",
+    label: "Updated",
     className: "border border-[#111111]/40 bg-[#F4F1EA] text-[#111111]/80",
     Icon: null,
   };
@@ -213,7 +266,7 @@ function CandidateList({
                       : "text-[#111111]/70",
                 ].join(" ")}
               >
-                {item.reason}
+                {formatCandidateReason(item.reason)}
               </span>
             </li>
           );
@@ -310,8 +363,8 @@ function CandidateExplainerDrawer({
             <div className="mt-1.5 space-y-2 border-2 border-[#111111] bg-[#F4F1EA] p-2">
               {explanation.originNote && (
                 <p className="border border-[#111111]/40 bg-[#FFFDF8] px-2 py-1 font-mono text-[10px] leading-snug text-[#111111]/85">
-                  <span className="font-bold uppercase text-[#111111]">
-                    ORIGIN:{" "}
+                  <span className="font-bold text-[#111111]">
+                    Original period:{" "}
                   </span>
                   {explanation.originNote}
                 </p>
@@ -358,17 +411,17 @@ function CandidateExplainerDrawer({
 
               {activeEvaluation.classBlockedBy && (
                 <div className="border border-[#E11D48] bg-[#FFE4E6] px-2 py-1 font-mono text-[10px] font-bold text-[#BE123C]">
-                  CLASS CONFLICT: {activeEvaluation.classBlockedBy} already scheduled at{" "}
+                  Class clash: {activeEvaluation.classBlockedBy} already scheduled at{" "}
                   {activeEvaluation.period}
                 </div>
               )}
 
               <CandidateList
-                heading={`Faculty @ ${activeEvaluation.period}`}
+                heading={`Teachers at ${activeEvaluation.period}`}
                 items={activeEvaluation.teachers}
               />
               <CandidateList
-                heading={`Rooms / Labs @ ${activeEvaluation.period}`}
+                heading={`Rooms & Labs at ${activeEvaluation.period}`}
                 items={activeEvaluation.rooms}
               />
             </div>
@@ -413,25 +466,25 @@ export function ReasoningPanel({
       <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-[#111111] bg-[#111111] px-3.5 py-2 text-[#FFFDF8]">
         <div className="flex items-center gap-2">
           <Terminal className="h-3.5 w-3.5 shrink-0 text-[#B8F229]" aria-hidden="true" />
-          <h2 className="font-mono text-[11px] font-bold uppercase tracking-wider">
-            Panel A — Affected &amp; Reasoning Log
+          <h2 className="font-mono text-[11px] font-bold tracking-wider">
+            What Changed &amp; Why
           </h2>
         </div>
 
         <div className="flex items-center gap-1.5">
           {latestCommand ? (
             <>
-              <span className="border border-[#FFFDF8]/40 bg-[#FFFDF8]/10 px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase text-[#FFFDF8]">
-                STEP {String(activeStepNumber).padStart(2, "0")}/{String(totalSteps).padStart(2, "0")}
+              <span className="border border-[#FFFDF8]/40 bg-[#FFFDF8]/10 px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#FFFDF8]">
+                Change {String(activeStepNumber).padStart(2, "0")}/{String(totalSteps).padStart(2, "0")}
               </span>
               <span
                 title={
                   latestCommand.parserMode === "gemini"
-                    ? "Parsed via Gemini AI"
-                    : latestCommand.fallbackReason || "Parsed via deterministic local engine"
+                    ? "Parsed via Smart AI"
+                    : latestCommand.fallbackReason || "Parsed via Backup Rules"
                 }
                 className={[
-                  "inline-flex items-center gap-1 border border-[#111111] px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase",
+                  "inline-flex items-center gap-1 border border-[#111111] px-1.5 py-0.5 font-mono text-[10px] font-bold",
                   latestCommand.parserMode === "gemini"
                     ? "bg-[#B8F229] text-[#111111]"
                     : "bg-[#DBEAFE] text-[#1D4ED8]",
@@ -442,13 +495,13 @@ export function ReasoningPanel({
                 ) : (
                   <Cpu className="h-2.5 w-2.5" aria-hidden="true" />
                 )}
-                {latestCommand.parserMode === "gemini" ? "GEMINI AI" : "LOCAL ENGINE"}
+                {latestCommand.parserMode === "gemini" ? "Smart AI" : "Backup Rules"}
               </span>
             </>
           ) : (
-            <span className="inline-flex items-center gap-1 border border-[#B8F229]/60 bg-[#B8F229]/15 px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase text-[#B8F229]">
+            <span className="inline-flex items-center gap-1 border border-[#B8F229]/60 bg-[#B8F229]/15 px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#B8F229]">
               <Activity className="h-2.5 w-2.5" aria-hidden="true" />
-              STANDBY
+              All Clear
             </span>
           )}
         </div>
@@ -458,14 +511,11 @@ export function ReasoningPanel({
       <div className="p-3.5">
         {!latestCommand ? (
           <div className="border-2 border-dashed border-[#111111]/35 bg-[#F4F1EA] px-3.5 py-5 text-center">
-            <p className="font-mono text-xs font-bold uppercase tracking-[0.14em] text-[#111111]">
-              AWAITING DISPATCH
+            <p className="font-sans text-sm font-semibold leading-snug text-[#111111]">
+              All classes are running as planned. Type any change above to update today&apos;s timetable.
             </p>
             <p className="mt-1.5 font-mono text-[11px] text-[#111111]/70">
-              Baseline {timetable.length} slots scheduled · 0 disruptions active.
-            </p>
-            <p className="mt-1 font-sans text-xs text-[#111111]/60">
-              Run a disruption command above to inspect exact diffs, solver reasons, and preserved patches.
+              {timetable.length} classes scheduled · 0 changes today.
             </p>
           </div>
         ) : (
@@ -481,15 +531,15 @@ export function ReasoningPanel({
               {/* Command Quote Header */}
               <div className="border-2 border-[#111111] bg-[#F4F1EA] px-3 py-2">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-[#111111]/60">
-                    DISPATCH #{activeStepNumber}
+                  <span className="font-mono text-[10px] font-bold tracking-wider text-[#111111]/60">
+                    Change #{activeStepNumber}
                   </span>
-                  <span className="font-mono text-[10px] font-bold uppercase text-[#111111]/60">
+                  <span className="font-mono text-[10px] font-bold text-[#111111]/60">
                     {latestCommand.changes.length === 0
-                      ? "0 AFFECTED"
+                      ? "0 affected"
                       : `${latestCommand.changes.length} ${
-                          latestCommand.changes.length === 1 ? "CLASS" : "CLASSES"
-                        } AFFECTED`}
+                          latestCommand.changes.length === 1 ? "class" : "classes"
+                        } affected`}
                   </span>
                 </div>
                 <p className="mt-1 font-sans text-sm font-semibold leading-snug text-[#111111]">
@@ -500,9 +550,9 @@ export function ReasoningPanel({
               {/* Preserved Earlier Patches Strip */}
               {latestCommand.preservedSlotIds.length > 0 && (
                 <div className="flex flex-wrap items-center gap-1.5 border-2 border-[#111111] bg-[#B8F229] px-2.5 py-2">
-                  <span className="inline-flex items-center gap-1 font-mono text-[10px] font-bold uppercase tracking-wider text-[#111111]">
+                  <span className="inline-flex items-center gap-1 font-mono text-[10px] font-bold tracking-wider text-[#111111]">
                     <ShieldCheck className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                    PRESERVED:
+                    Kept as fixed:
                   </span>
                   {latestCommand.preservedSlotIds.map((slotId) => {
                     const slot = slotLookup.get(slotId);
@@ -529,11 +579,11 @@ export function ReasoningPanel({
                     aria-hidden="true"
                   />
                   <div>
-                    <p className="font-mono text-xs font-bold uppercase tracking-wider text-[#111111]">
-                      NO CLASSES AFFECTED
+                    <p className="font-mono text-xs font-bold tracking-wider text-[#111111]">
+                      No classes affected
                     </p>
                     <p className="mt-0.5 font-sans text-xs text-[#111111]/80">
-                      All scheduled classes remained valid with zero conflicts; no patches were required.
+                      All scheduled classes are still running with no clashes; no changes were needed.
                     </p>
                   </div>
                 </div>
@@ -588,7 +638,7 @@ export function ReasoningPanel({
                             <div className="flex flex-wrap items-center gap-1">
                               <span
                                 className={[
-                                  "inline-flex items-center gap-1 border border-[#111111] px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase",
+                                  "inline-flex items-center gap-1 border border-[#111111] px-1.5 py-0.5 font-mono text-[10px] font-bold",
                                   patchMeta.className,
                                 ].join(" ")}
                               >
@@ -597,7 +647,7 @@ export function ReasoningPanel({
                               </span>
                               <span
                                 className={[
-                                  "inline-flex items-center gap-1 px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase",
+                                  "inline-flex items-center gap-1 px-1.5 py-0.5 font-mono text-[9px] font-bold",
                                   repairMeta.className,
                                 ].join(" ")}
                               >
@@ -640,11 +690,11 @@ export function ReasoningPanel({
                           >
                             <span
                               className={[
-                                "font-bold uppercase",
+                                "font-bold",
                                 isUnsolvable ? "text-[#E11D48]" : "text-[#111111]",
                               ].join(" ")}
                             >
-                              {isUnsolvable ? "BLOCKER: " : "WHY: "}
+                              {isUnsolvable ? "Blocker: " : "Reason: "}
                             </span>
                             {change.reason}
                           </div>
@@ -682,7 +732,7 @@ export function ReasoningPanel({
                   >
                     <span className="inline-flex items-center gap-1.5">
                       <History className="h-3 w-3" aria-hidden="true" />
-                      PRIOR COMMANDS ({priorCommands.length})
+                      Earlier Changes ({priorCommands.length})
                     </span>
                     {historyOpen ? (
                       <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
@@ -713,7 +763,7 @@ export function ReasoningPanel({
                                   #{entryIndex} &ldquo;{entry.rawMessage}&rdquo;
                                 </span>
                                 <span className="shrink-0 text-[#111111]/60">
-                                  {entry.parserMode === "gemini" ? "GEMINI" : "LOCAL"} ·{" "}
+                                  {entry.parserMode === "gemini" ? "Smart AI" : "Backup Rules"} ·{" "}
                                   {entry.changes.length}Δ
                                 </span>
                               </div>

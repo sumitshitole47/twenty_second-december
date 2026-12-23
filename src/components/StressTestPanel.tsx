@@ -250,6 +250,17 @@ function simulateEntity(
   };
 }
 
+function getVerdictLabel(verdict: CellVerdict): string {
+  switch (verdict) {
+    case "FIXED":
+      return "Covered";
+    case "UNSOLVABLE":
+      return "No Backup";
+    case "UNAFFECTED":
+      return "No Impact";
+  }
+}
+
 function getVerdictBadgeClasses(verdict: CellVerdict): string {
   switch (verdict) {
     case "FIXED":
@@ -295,7 +306,7 @@ function getPatchTypeBadge(patchType: SlotPatch["patchType"]): {
       };
     case "unsolvable":
       return {
-        label: "UNSOLVABLE",
+        label: "No Backup",
         classes: "bg-[#E11D48] text-[#FFFDF8]",
       };
   }
@@ -433,7 +444,7 @@ export function StressTestPanel({
                         ? HAZARD_STRIPE_STYLE
                         : undefined
                     }
-                    aria-label={`${row.entityName} at ${cell.period}: ${cell.verdict}`}
+                    aria-label={`${row.entityName} at ${cell.period}: ${getVerdictLabel(cell.verdict)}`}
                     className={[
                       "flex min-h-[42px] w-full min-w-[74px] flex-col items-center justify-center border-2 px-1.5 py-1 font-mono leading-tight transition-transform active:translate-y-px",
                       getVerdictBadgeClasses(cell.verdict),
@@ -443,7 +454,7 @@ export function StressTestPanel({
                     ].join(" ")}
                   >
                     <span className="text-[10px] font-bold uppercase tracking-wide">
-                      {cell.verdict}
+                      {getVerdictLabel(cell.verdict)}
                     </span>
                     <span
                       className={[
@@ -472,7 +483,7 @@ export function StressTestPanel({
                     ? HAZARD_STRIPE_STYLE
                     : undefined
                 }
-                aria-label={`${row.entityName} full-day verdict: ${row.overallVerdict}`}
+                aria-label={`${row.entityName} full-day verdict: ${getVerdictLabel(row.overallVerdict)}`}
                 className={[
                   "inline-flex min-h-[42px] w-full min-w-[88px] flex-col items-center justify-center border-2 px-2 py-1 font-mono shadow-[2px_2px_0px_#111111] transition-transform hover:-translate-y-0.5",
                   getVerdictBadgeClasses(row.overallVerdict),
@@ -482,7 +493,7 @@ export function StressTestPanel({
                 ].join(" ")}
               >
                 <span className="text-[10px] font-bold uppercase tracking-wider">
-                  {row.overallVerdict}
+                  {getVerdictLabel(row.overallVerdict)}
                 </span>
                 <span className="mt-0.5 text-[8px] font-bold uppercase opacity-80">
                   {row.result.patches.length === 0
@@ -526,23 +537,23 @@ export function StressTestPanel({
             {/* Header */}
             <div className="flex flex-wrap items-center justify-between gap-3 border-b-2 border-[#111111] bg-[#FFFDF8] px-4 py-3 sm:px-5">
               <div>
-                <p className="inline-flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-widest text-[#FF4F00]">
-                  <Zap className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>VULNERABILITY SCANNER // REAL SOLVER</span>
-                </p>
                 <h2
                   id="stresstest-modal-title"
-                  className="font-sans text-xl font-bold uppercase tracking-tight text-[#111111]"
+                  className="flex items-center gap-2 font-sans text-xl font-bold uppercase tracking-tight text-[#111111]"
                 >
-                  Stress Test Heatmap
+                  <Zap className="h-4 w-4 text-[#FF4F00]" aria-hidden="true" />
+                  <span>Backup Readiness Check</span>
                 </h2>
+                <p className="mt-0.5 font-mono text-[11px] text-[#111111]/75">
+                  Checks if today&apos;s classes can still run if any one teacher or room becomes unavailable.
+                </p>
               </div>
 
               <div className="flex flex-wrap items-center gap-2.5">
                 {/* Base mode segmented toggle */}
                 <div
                   role="group"
-                  aria-label="Simulation base state"
+                  aria-label="Timetable to check"
                   className="inline-flex border-2 border-[#111111] bg-[#F4F1EA] shadow-[2px_2px_0px_#111111]"
                 >
                   <button
@@ -556,7 +567,7 @@ export function StressTestPanel({
                         : "bg-[#F4F1EA] text-[#111111] hover:bg-[#FFFDF8]",
                     ].join(" ")}
                   >
-                    BASELINE
+                    Original Timetable
                   </button>
                   <button
                     type="button"
@@ -569,14 +580,14 @@ export function StressTestPanel({
                         : "bg-[#F4F1EA] text-[#111111] hover:bg-[#FFFDF8]",
                     ].join(" ")}
                   >
-                    CURRENT STATE ({currentState.history.length})
+                    Current Timetable ({currentState.history.length})
                   </button>
                 </div>
 
                 <button
                   type="button"
                   onClick={onClose}
-                  aria-label="Close stress test panel"
+                  aria-label="Close backup readiness check"
                   className="brutal-btn-sm inline-flex h-9 w-9 shrink-0 items-center justify-center bg-[#FFFDF8] text-[#111111] hover:bg-[#FF4F00] hover:text-[#FFFDF8]"
                 >
                   <X className="h-4 w-4" aria-hidden="true" />
@@ -592,25 +603,25 @@ export function StressTestPanel({
                 </span>
                 <span className="inline-flex items-center gap-1 border-2 border-[#111111] bg-[#B8F229] px-2 py-0.5 text-[#111111]">
                   <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                  {counts.fixed} FIXED
+                  {counts.fixed} Covered
                 </span>
                 <span className="inline-flex items-center gap-1 border-2 border-[#111111] bg-[#E11D48] px-2 py-0.5 text-[#FFFDF8]">
                   <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
-                  {counts.unsolvable} UNSOLVABLE
+                  {counts.unsolvable} No Backup
                 </span>
                 <span className="inline-flex items-center gap-1 border-2 border-[#111111] bg-[#FFFDF8] px-2 py-0.5 text-[#111111]/75">
                   <MinusCircle className="h-3.5 w-3.5" aria-hidden="true" />
-                  {counts.unaffected} UNAFFECTED
+                  {counts.unaffected} No Impact
                 </span>
               </div>
 
-              <p className="font-mono text-[10px] font-bold uppercase text-[#111111]/70">
+              <p className="font-mono text-[10px] font-bold text-[#111111]/70">
                 {baseMode === "baseline"
-                  ? "CLONES OF createInitialState() · FULL DAY (10-11, 11-12, 12-1)"
-                  : `STACKED ON CURRENT STATE (${currentState.history.length} ACTIVE ${
+                  ? "Tests against the original morning timetable · Full day (10-11, 11-12, 12-1)"
+                  : `Tests on top of today's changes so far (${currentState.history.length} ${
                       currentState.history.length === 1
-                        ? "DISRUPTION"
-                        : "DISRUPTIONS"
+                        ? "change"
+                        : "changes"
                     })`}
               </p>
             </div>
@@ -653,7 +664,7 @@ export function StressTestPanel({
                   </table>
                 </div>
                 <p className="border-t border-[#111111]/20 bg-[#F4F1EA]/70 px-3 py-2 font-mono text-[10px] text-[#111111]/70">
-                  Every row runs <span className="font-bold">resolveDisruption()</span>{" "}
+                  Every row runs the schedule checker{" "}
                   for the full day (<span className="font-bold">{PERIODS.join(", ")}</span>)
                   without mutating the live board. Click any cell to inspect patch &amp; blocker details.
                 </p>
@@ -691,7 +702,7 @@ export function StressTestPanel({
                             getVerdictBadgeClasses(activeRow.overallVerdict),
                           ].join(" ")}
                         >
-                          {activeRow.overallVerdict}
+                          {getVerdictLabel(activeRow.overallVerdict)}
                         </span>
                       </div>
 
@@ -884,14 +895,14 @@ export function StressTestPanel({
                       <p className="mt-1.5 text-center font-mono text-[10px] text-[#111111]/70">
                         {baseMode === "baseline"
                           ? `Resets to Baseline, then applies ${activeRow.entityName} full-day failure.`
-                          : `Applies ${activeRow.entityName} full-day failure on top of Current State.`}
+                          : `Applies ${activeRow.entityName} full-day failure on top of Current Timetable.`}
                       </p>
                     </div>
                   </div>
                 ) : (
                   <div className="flex flex-1 flex-col items-center justify-center gap-2 p-6 text-center font-mono text-xs text-[#111111]/70">
                     <FlaskConical className="h-6 w-6" aria-hidden="true" />
-                    <p>No entities available to stress test.</p>
+                    <p>No entities available for backup check.</p>
                   </div>
                 )}
               </div>

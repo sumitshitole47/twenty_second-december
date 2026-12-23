@@ -247,10 +247,10 @@ export function ResourceMatrix({
         <div className="flex flex-wrap items-center justify-between gap-1.5">
           <div className="flex items-baseline gap-2">
             <h2 className="font-sans text-sm font-bold uppercase tracking-tight text-[#111111]">
-              Resource Matrix
+              Teachers &amp; Rooms
             </h2>
-            <span className="font-mono text-[9px] font-bold uppercase tracking-wider text-[#FF4F00]">
-              HOVER TO TRACE
+            <span className="font-mono text-[9px] font-bold tracking-wider text-[#FF4F00]">
+              Who is free today
             </span>
           </div>
           <div className="flex items-center gap-1">
@@ -272,11 +272,11 @@ export function ResourceMatrix({
         >
           <span className="inline-flex items-center gap-1">
             <span className="inline-block h-2 w-2 border border-[#111111] bg-[#B8F229]" />
-            FREE
+            Free
           </span>
           <span className="inline-flex items-center gap-1">
             <span className="inline-block h-2 w-2 border border-[#111111] bg-[#111111]" />
-            BUSY
+            In Class
           </span>
           <span className="inline-flex items-center gap-1">
             <span
@@ -286,11 +286,11 @@ export function ResourceMatrix({
                   "repeating-linear-gradient(-45deg, rgba(17,17,17,0.22) 0px, rgba(17,17,17,0.22) 2px, transparent 2px, transparent 4px)",
               }}
             />
-            OUT
+            Unavailable
           </span>
           <span className="inline-flex items-center gap-1">
             <span className="inline-block h-2 w-2 border border-dashed border-[#111111]/45 bg-[#F4F1EA]" />
-            — UNLISTED
+            — Not Scheduled
           </span>
         </div>
       </div>

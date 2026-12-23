@@ -12,15 +12,15 @@ const ENTITY_TYPE_STYLES: Record<
   { label: string; className: string }
 > = {
   teacher: {
-    label: "TEACHER",
+    label: "Teacher",
     className: "bg-[#DBEAFE] text-[#1D4ED8]",
   },
   room: {
-    label: "ROOM",
+    label: "Room",
     className: "bg-[#FEF3C7] text-[#92400E]",
   },
   lab: {
-    label: "LAB",
+    label: "Lab",
     className: "bg-[#FF4F00] text-[#FFFDF8]",
   },
 };
@@ -29,18 +29,18 @@ export function DisruptionRail({ history }: DisruptionRailProps) {
   if (history.length === 0) {
     return (
       <section
-        aria-label="Active disruption stack"
-        className="no-print flex flex-wrap items-center justify-between gap-2 border-2 border-dashed border-[#111111]/45 bg-[#FFFDF8]/85 px-3.5 py-2 font-mono text-[11px] font-bold uppercase tracking-wider text-[#111111]/75"
+        aria-label="Today's changes"
+        className="no-print flex flex-wrap items-center justify-between gap-2 border-2 border-dashed border-[#111111]/45 bg-[#FFFDF8]/85 px-3.5 py-2 font-mono text-[11px] font-bold tracking-wide text-[#111111]/75"
       >
         <div className="flex items-center gap-2">
           <span
             aria-hidden="true"
             className="inline-block h-2.5 w-2.5 shrink-0 border-2 border-[#111111] bg-[#B8F229]"
           />
-          <span>ACTIVE STACK: 0 DISRUPTIONS — BASELINE NOMINAL</span>
+          <span>Today&apos;s Changes: None — All classes running as planned</span>
         </div>
-        <span className="border border-[#111111]/35 bg-[#F4F1EA] px-1.5 py-0.5 text-[9px] font-bold tracking-widest text-[#111111]/65">
-          STANDBY
+        <span className="border border-[#111111]/35 bg-[#F4F1EA] px-1.5 py-0.5 text-[9px] font-bold tracking-wider text-[#111111]/65">
+          All Good
         </span>
       </section>
     );
@@ -48,16 +48,16 @@ export function DisruptionRail({ history }: DisruptionRailProps) {
 
   return (
     <section
-      aria-label="Active disruption stack"
+      aria-label="Today's changes"
       className="no-print brutal-card-sm bg-[#FFFDF8] px-3 py-2 sm:px-4"
     >
       <div className="flex items-center gap-2 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible sm:pb-0">
-        <span className="inline-flex shrink-0 items-center gap-1.5 border-2 border-[#111111] bg-[#111111] px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-wider text-[#FFFDF8]">
+        <span className="inline-flex shrink-0 items-center gap-1.5 border-2 border-[#111111] bg-[#111111] px-2.5 py-1 font-mono text-[10px] font-bold tracking-wide text-[#FFFDF8]">
           <span
             aria-hidden="true"
             className="inline-block h-2 w-2 bg-[#FF4F00]"
           />
-          <span>ACTIVE STACK ({history.length})</span>
+          <span>Today&apos;s Changes ({history.length})</span>
         </span>
 
         <AnimatePresence mode="popLayout">
@@ -120,7 +120,7 @@ export function DisruptionRail({ history }: DisruptionRailProps) {
                         : "bg-[#E11D48] text-[#FFFDF8]"
                     }`}
                   >
-                    {entry.valid ? "VALID" : "FLAGGED"}
+                    {entry.valid ? "OK" : "Needs Help"}
                     {changedCount > 0 ? ` · ${changedCount}` : ""}
                   </span>
                 </div>

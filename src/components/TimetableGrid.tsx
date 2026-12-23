@@ -77,6 +77,14 @@ function matchesHighlight(
     : slot.room.trim().toLowerCase() === target;
 }
 
+function formatTimeMachineStepLabel(step: TimeMachineStep): string {
+  const trimmed = step.label.trim();
+  if (step.stepIndex === 0 || /^step\s*00\s*:\s*baseline$/i.test(trimmed)) {
+    return "Start of Day";
+  }
+  return trimmed;
+}
+
 function SlotCard({
   slot,
   isBaselineView,
@@ -117,16 +125,16 @@ function SlotCard({
         >
           {/* Tilted Rubber-Stamp Badge */}
           <span
-            aria-label="Disrupted slot stamp"
+            aria-label="Affected slot stamp"
             className="stamp-badge stamp-disrupted absolute right-2.5 top-2.5 z-10"
           >
-            DISRUPTED
+            AFFECTED
           </span>
 
           <div className="mb-2 flex flex-wrap items-center gap-1.5 pr-20">
-            <span className="inline-flex items-center gap-1 border-2 border-[#111111] bg-[#E11D48] px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase text-[#FFFDF8]">
+            <span className="inline-flex items-center gap-1 border-2 border-[#111111] bg-[#E11D48] px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#FFFDF8]">
               <AlertOctagon className="h-3 w-3 shrink-0" aria-hidden="true" />
-              UNSOLVABLE — NO FREE RESOURCE
+              Needs Help — No Free Teacher or Room
             </span>
             {slot.isLab && (
               <span className="inline-flex items-center gap-1 border border-[#111111] bg-[#111111] px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase text-[#FFFDF8]">
@@ -153,7 +161,7 @@ function SlotCard({
 
           {slot.changeReason && (
             <div className="mt-3 border-t-2 border-[#111111] bg-[#FFE4E6] px-2.5 py-1.5 font-mono text-[11px] leading-snug text-[#111111]">
-              <span className="font-bold uppercase text-[#E11D48]">REASON: </span>
+              <span className="font-bold text-[#E11D48]">Reason: </span>
               {slot.changeReason}
             </div>
           )}
@@ -209,13 +217,13 @@ function SlotCard({
         isDimmed ? "opacity-40" : "opacity-100",
       ].join(" ")}
     >
-      {/* Tilted RESCUED Rubber-Stamp Badge for Swapped / Rescheduled */}
+      {/* Tilted FIXED Rubber-Stamp Badge for Swapped / Rescheduled */}
       {!isBaselineView && (isSwapped || isRescheduled) && (
         <span
-          aria-label="Rescued slot stamp"
+          aria-label="Fixed slot stamp"
           className="stamp-badge stamp-rescued absolute -top-2.5 right-2.5 z-10"
         >
-          RESCUED
+          FIXED
         </span>
       )}
 
@@ -241,22 +249,22 @@ function SlotCard({
         {/* Top Status Bar */}
         {isSwapped && (
           <div className="flex items-center justify-between gap-2 border-b-2 border-[#111111] bg-[#B8F229] px-3.5 py-1 pr-20">
-            <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-[#111111]">
-              SWAPPED
+            <span className="font-mono text-[10px] font-bold tracking-wider text-[#111111]">
+              Substitute
             </span>
-            <span className="font-mono text-[10px] font-bold uppercase text-[#111111]/80">
-              IN-PLACE PATCH
+            <span className="font-mono text-[10px] font-bold text-[#111111]/80">
+              Teacher Changed
             </span>
           </div>
         )}
 
         {isRescheduled && (
           <div className="flex items-center justify-between gap-2 border-b-2 border-[#111111] bg-[#1D4ED8] px-3.5 py-1 pr-20 text-[#FFFDF8]">
-            <span className="font-mono text-[10px] font-bold uppercase tracking-wider">
-              RESCHEDULED
+            <span className="font-mono text-[10px] font-bold tracking-wider">
+              Moved
             </span>
-            <span className="font-mono text-[10px] font-bold uppercase text-[#DBEAFE]">
-              LATER SLOT
+            <span className="font-mono text-[10px] font-bold text-[#DBEAFE]">
+              Later Period
             </span>
           </div>
         )}
@@ -330,7 +338,7 @@ function SlotCard({
               isSwapped ? "bg-[#ECFCCB]" : "bg-[#DBEAFE]",
             ].join(" ")}
           >
-            <span className="font-bold uppercase">WHY: </span>
+            <span className="font-bold">Reason: </span>
             {slot.changeReason}
           </div>
         )}
@@ -396,17 +404,17 @@ function PreviewTargetGhost({ change }: { change: SlotChangeRecord }) {
     return (
       <article
         key={`preview-unsolvable-${change.slotId}`}
-        aria-label={`Preview unsolvable: ${change.subject}`}
+        aria-label={`Preview needs help: ${change.subject}`}
         className="hazard-stripe relative border-2 border-dashed border-[#E11D48] p-[5px] shadow-[4px_4px_0px_#E11D48]"
       >
         <div className="relative border-2 border-dashed border-[#E11D48] bg-[#FFFDF8] p-3.5">
           <span className="stamp-badge stamp-disrupted absolute right-2 top-2 z-10">
-            DISRUPTED
+            AFFECTED
           </span>
           <div className="mb-2 flex flex-wrap items-center gap-1.5 pr-20">
-            <span className="inline-flex items-center gap-1 border border-[#111111] bg-[#E11D48] px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase text-[#FFFDF8]">
+            <span className="inline-flex items-center gap-1 border border-[#111111] bg-[#E11D48] px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#FFFDF8]">
               <AlertOctagon className="h-3 w-3 shrink-0" aria-hidden="true" />
-              PREVIEW: UNSOLVABLE
+              Preview: Needs Help
             </span>
           </div>
           <h3 className="font-sans text-lg font-bold leading-tight text-[#111111]">
@@ -423,7 +431,7 @@ function PreviewTargetGhost({ change }: { change: SlotChangeRecord }) {
             </p>
           </div>
           <div className="mt-3 border-t-2 border-dashed border-[#E11D48] bg-[#FFE4E6] px-2.5 py-1.5 font-mono text-[11px] leading-snug text-[#111111]">
-            <span className="font-bold uppercase text-[#E11D48]">BLOCKER: </span>
+            <span className="font-bold text-[#E11D48]">Reason: </span>
             {change.reason}
           </div>
         </div>
@@ -438,8 +446,8 @@ function PreviewTargetGhost({ change }: { change: SlotChangeRecord }) {
       className="relative border-2 border-dashed border-[#0047AB] bg-[#F0F6FF] shadow-[4px_4px_0px_#0047AB]"
     >
       <div className="flex flex-wrap items-center justify-between gap-1.5 border-b-2 border-dashed border-[#0047AB] bg-[#0047AB] px-3 py-1 text-[#FFFDF8]">
-        <span className="font-mono text-[10px] font-bold uppercase tracking-wider">
-          {isRescheduled ? "PREVIEW • RESCHEDULE" : "PREVIEW • SWAP"}
+        <span className="font-mono text-[10px] font-bold tracking-wider">
+          {isRescheduled ? "Preview • Moved" : "Preview • Substitute"}
         </span>
         {change.repairStatus === "repaired" && (
           <span className="border border-[#FFFDF8] bg-[#B8F229] px-1 py-0 font-mono text-[9px] font-bold uppercase text-[#111111]">
@@ -508,7 +516,7 @@ function PreviewTargetGhost({ change }: { change: SlotChangeRecord }) {
       </div>
 
       <div className="border-t-2 border-dashed border-[#0047AB] bg-[#DBEAFE]/70 px-3.5 py-2 font-mono text-[11px] leading-snug text-[#111111]">
-        <span className="font-bold uppercase text-[#0047AB]">WHY: </span>
+        <span className="font-bold text-[#0047AB]">Reason: </span>
         {change.reason}
       </div>
     </article>
@@ -560,16 +568,16 @@ export function TimetableGrid({
 
   return (
     <section
-      aria-label="Live timetable matrix"
+      aria-label="Today's Timetable"
       className="no-print brutal-card overflow-hidden"
     >
       {/* Matrix Header */}
       <div className="flex flex-wrap items-center justify-between gap-2.5 border-b-[3px] border-[#111111] bg-[#FFFDF8] px-4 py-3">
         <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-          <h2 className="font-sans text-lg font-bold uppercase tracking-tight text-[#111111]">
-            Timetable Matrix
+          <h2 className="font-sans text-lg font-bold tracking-tight text-[#111111]">
+            Today&apos;s Timetable
           </h2>
-          <p className="font-mono text-[11px] font-bold uppercase text-[#111111]/80">
+          <p className="font-mono text-[11px] font-bold text-[#111111]/80">
             <span
               className={
                 swappedCount > 0
@@ -577,7 +585,7 @@ export function TimetableGrid({
                   : ""
               }
             >
-              {swappedCount} SWAPPED
+              {swappedCount} Substitute
             </span>
             <span className="mx-1.5 text-[#111111]/40">•</span>
             <span
@@ -587,7 +595,7 @@ export function TimetableGrid({
                   : ""
               }
             >
-              {rescheduledCount} RESCHEDULED
+              {rescheduledCount} Moved
             </span>
             <span className="mx-1.5 text-[#111111]/40">•</span>
             <span
@@ -597,7 +605,7 @@ export function TimetableGrid({
                   : ""
               }
             >
-              {unsolvableCount} UNSOLVABLE
+              {unsolvableCount} Needs Help
             </span>
           </p>
 
@@ -614,14 +622,14 @@ export function TimetableGrid({
           disabled={isTimeMachineReadOnly}
           onClick={onToggleBaseline}
           className={[
-            "brutal-btn-sm inline-flex items-center gap-1.5 px-3 py-1 font-mono text-[11px] font-bold uppercase disabled:cursor-not-allowed disabled:opacity-45",
+            "brutal-btn-sm inline-flex items-center gap-1.5 px-3 py-1 font-mono text-[11px] font-bold disabled:cursor-not-allowed disabled:opacity-45",
             effectiveViewBaseline
               ? "bg-[#FEF3C7] text-[#92400E]"
               : "bg-[#FFFDF8] text-[#111111] hover:bg-[#F4F1EA]",
           ].join(" ")}
         >
           <Eye className="h-3.5 w-3.5" aria-hidden="true" />
-          <span>{effectiveViewBaseline ? "View Live" : "View Baseline"}</span>
+          <span>{effectiveViewBaseline ? "Today's Plan" : "Original Plan"}</span>
         </button>
       </div>
 
@@ -629,7 +637,7 @@ export function TimetableGrid({
       {showTimeMachine && onTimeMachineChange && (
         <div
           role="region"
-          aria-label="Time Machine history scrubber"
+          aria-label="History step viewer"
           className={[
             "border-b-2 border-[#111111] px-4 py-2.5 transition-colors",
             isTimeMachineReadOnly ? "bg-[#FEF3C7]" : "bg-[#F4F1EA]",
@@ -637,12 +645,14 @@ export function TimetableGrid({
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1 border border-[#111111] bg-[#111111] px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-[#FFFDF8]">
+              <span className="inline-flex items-center gap-1 border border-[#111111] bg-[#111111] px-1.5 py-0.5 font-mono text-[10px] font-bold tracking-wider text-[#FFFDF8]">
                 <History className="h-3 w-3 shrink-0" aria-hidden="true" />
-                TIME MACHINE
+                History
               </span>
-              <span className="font-mono text-[11px] font-bold uppercase text-[#111111]">
-                {activeStep?.label ?? `STEP ${stepCode}`}
+              <span className="font-mono text-[11px] font-bold text-[#111111]">
+                {activeStep
+                  ? formatTimeMachineStepLabel(activeStep)
+                  : `Step ${stepCode}`}
               </span>
               {activeStep?.detail && (
                 <span className="max-w-[320px] truncate font-mono text-[10px] text-[#111111]/70">
@@ -678,7 +688,7 @@ export function TimetableGrid({
           <div className="mt-2 flex flex-wrap items-center gap-2.5">
             <input
               type="range"
-              aria-label="Scrub timetable history step"
+              aria-label="Choose timetable history step"
               min={0}
               max={maxStepIndex}
               step={1}
@@ -694,9 +704,9 @@ export function TimetableGrid({
                     key={`tm-step-${step.stepIndex}`}
                     type="button"
                     onClick={() => onTimeMachineChange(step.stepIndex)}
-                    title={step.label}
+                    title={formatTimeMachineStepLabel(step)}
                     className={[
-                      "border border-[#111111] px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase transition-colors",
+                      "border border-[#111111] px-1.5 py-0.5 font-mono text-[10px] font-bold transition-colors",
                       isSelected
                         ? step.isLive
                           ? "bg-[#B8F229] text-[#111111]"
@@ -705,7 +715,7 @@ export function TimetableGrid({
                     ].join(" ")}
                   >
                     {step.isLive
-                      ? "LIVE"
+                      ? "Today"
                       : String(step.stepIndex).padStart(2, "0")}
                   </button>
                 );
@@ -730,21 +740,21 @@ export function TimetableGrid({
           >
             <div className="flex flex-wrap items-center justify-between gap-2.5 px-4 py-2.5">
               <div className="min-w-0">
-                <p className="font-mono text-xs font-bold uppercase tracking-wider">
-                  TIME MACHINE — VIEWING STEP {stepCode} (READ-ONLY)
+                <p className="font-mono text-xs font-bold tracking-wider">
+                  History — Step {stepCode} (View Only)
                 </p>
-                <p className="mt-0.5 font-mono text-[10px] uppercase text-[#92400E]/85">
-                  Mutations paused until you return to live state.
+                <p className="mt-0.5 font-mono text-[10px] text-[#92400E]/85">
+                  Changes are paused until you return to today&apos;s plan.
                 </p>
               </div>
               {onReturnToLive && (
                 <button
                   type="button"
                   onClick={onReturnToLive}
-                  className="brutal-btn-sm inline-flex shrink-0 items-center gap-1.5 bg-[#111111] px-3 py-1.5 font-mono text-[11px] font-bold uppercase text-[#FFFDF8] hover:bg-[#92400E]"
+                  className="brutal-btn-sm inline-flex shrink-0 items-center gap-1.5 bg-[#111111] px-3 py-1.5 font-mono text-[11px] font-bold text-[#FFFDF8] hover:bg-[#92400E]"
                 >
                   <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>RETURN TO LIVE</span>
+                  <span>Back to Today</span>
                 </button>
               )}
             </div>
@@ -758,7 +768,7 @@ export function TimetableGrid({
           <motion.div
             key="preview-banner"
             role="region"
-            aria-label="Preview mode confirmation"
+            aria-label="Preview confirmation"
             initial={{ opacity: 0, height: 0 }}
             animate={{ opacity: 1, height: "auto" }}
             exit={{ opacity: 0, height: 0 }}
@@ -767,15 +777,15 @@ export function TimetableGrid({
           >
             <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
               <div className="min-w-0">
-                <p className="font-mono text-xs font-bold uppercase tracking-wider">
-                  PREVIEW MODE — NO CHANGES APPLIED
+                <p className="font-mono text-xs font-bold tracking-wider">
+                  Preview — Nothing changed yet
                 </p>
                 <p className="mt-0.5 font-mono text-[11px] text-[#DBEAFE]">
                   {previewPlan.changes.length === 0
                     ? "0 slots affected by this command."
                     : `${previewPlan.changes.length} proposed slot change(s) shown as dashed ghosts below.`}
                   {previewPlan.verification.unresolvedSlotIds.length > 0
-                    ? ` • ${previewPlan.verification.unresolvedSlotIds.length} unsolvable`
+                    ? ` • ${previewPlan.verification.unresolvedSlotIds.length} need help`
                     : previewPlan.verification.valid
                       ? " • 0 clashes verified"
                       : ""}
@@ -786,20 +796,20 @@ export function TimetableGrid({
                   <button
                     type="button"
                     onClick={onApprovePreview}
-                    className="brutal-btn-sm inline-flex items-center gap-1.5 bg-[#B8F229] px-3 py-1.5 font-mono text-xs font-bold uppercase text-[#111111] hover:bg-[#a6e01a]"
+                    className="brutal-btn-sm inline-flex items-center gap-1.5 bg-[#B8F229] px-3 py-1.5 font-mono text-xs font-bold text-[#111111] hover:bg-[#a6e01a]"
                   >
                     <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>APPROVE FIX</span>
+                    <span>Confirm Change</span>
                   </button>
                 )}
                 {onCancelPreview && (
                   <button
                     type="button"
                     onClick={onCancelPreview}
-                    className="brutal-btn-sm inline-flex items-center gap-1.5 bg-[#FFFDF8] px-3 py-1.5 font-mono text-xs font-bold uppercase text-[#111111] hover:bg-[#F4F1EA]"
+                    className="brutal-btn-sm inline-flex items-center gap-1.5 bg-[#FFFDF8] px-3 py-1.5 font-mono text-xs font-bold text-[#111111] hover:bg-[#F4F1EA]"
                   >
                     <X className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>CANCEL</span>
+                    <span>Cancel</span>
                   </button>
                 )}
               </div>
@@ -819,10 +829,10 @@ export function TimetableGrid({
             animate={{ opacity: 1, height: "auto" }}
             exit={{ opacity: 0, height: 0 }}
             transition={{ duration: 0.2, ease: "easeOut" }}
-            className="flex w-full items-center justify-center gap-2 overflow-hidden border-b-2 border-[#111111] bg-[#FEF3C7] px-4 py-2 text-center font-mono text-xs font-bold uppercase tracking-wide text-[#92400E] hover:bg-[#FDE68A]"
+            className="flex w-full items-center justify-center gap-2 overflow-hidden border-b-2 border-[#111111] bg-[#FEF3C7] px-4 py-2 text-center font-mono text-xs font-bold tracking-wide text-[#92400E] hover:bg-[#FDE68A]"
           >
             <span>
-              VIEWING ORIGINAL TIMETABLE — CLICK TO RETURN TO LIVE PATCHES
+              Viewing Original Plan — Click to return to Today&apos;s Plan
             </span>
           </motion.button>
         )}

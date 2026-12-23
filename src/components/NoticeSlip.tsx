@@ -49,7 +49,7 @@ export function NoticeSlip({
 
   const auditPayload = useMemo(
     () => ({
-      generator: "ClassRescue Live Dispatch",
+      generator: "ClassRescue Schedule Record",
       generatedAt: latestCommand?.timestamp ?? null,
       activeDisruptions: state?.history.length ?? 0,
       command: latestCommand
@@ -139,9 +139,14 @@ export function NoticeSlip({
         {/* Header & Tabs */}
         <div className="no-print border-b-2 border-dashed border-[#111111] px-3.5 py-2.5">
           <div className="flex items-center justify-between gap-2">
-            <h2 className="font-mono text-xs font-bold uppercase tracking-wider text-[#111111]">
-              NOTICE EXPORTER
-            </h2>
+            <div>
+              <h2 className="font-mono text-xs font-bold uppercase tracking-wider text-[#111111]">
+                Notice for Students
+              </h2>
+              <p className="mt-0.5 font-mono text-[10px] text-[#111111]/65">
+                Ready to share with students
+              </p>
+            </div>
             <span
               className={[
                 "border border-[#111111] px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase",
@@ -161,9 +166,9 @@ export function NoticeSlip({
           >
             {(
               [
-                { id: "whatsapp", label: "WHATSAPP" },
-                { id: "circular", label: "CIRCULAR" },
-                { id: "audit", label: "AUDIT JSON" },
+                { id: "whatsapp", label: "WhatsApp" },
+                { id: "circular", label: "Print Notice" },
+                { id: "audit", label: "Save Record" },
               ] as const
             ).map((tab, index) => {
               const selected = activeTab === tab.id;
@@ -206,8 +211,8 @@ export function NoticeSlip({
                 </pre>
               ) : (
                 <div className="border-2 border-dashed border-[#111111]/30 bg-[#F4F1EA] p-4 text-center font-mono text-[11px] leading-relaxed text-[#111111]/60">
-                  No dispatches yet. Submit a disruption to generate a combined,
-                  student-ready notice for every affected class.
+                  No changes yet. Once you fix a class above, the student notice
+                  will appear here.
                 </div>
               )}
 
@@ -231,7 +236,7 @@ export function NoticeSlip({
                   ) : (
                     <>
                       <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>Copy Notice</span>
+                      <span>Copy Message</span>
                     </>
                   )}
                 </button>
@@ -244,7 +249,7 @@ export function NoticeSlip({
                     className="brutal-btn-sm inline-flex flex-1 items-center justify-center gap-1.5 bg-[#B8F229] px-3 py-2 font-mono text-[11px] font-bold uppercase text-[#111111] hover:bg-[#A3E635]"
                   >
                     <Send className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>Send via WhatsApp</span>
+                    <span>Share on WhatsApp</span>
                   </a>
                 ) : (
                   <span
@@ -252,7 +257,7 @@ export function NoticeSlip({
                     className="inline-flex flex-1 cursor-not-allowed items-center justify-center gap-1.5 border-2 border-[#111111] bg-[#B8F229]/45 px-3 py-2 font-mono text-[11px] font-bold uppercase text-[#111111]/55 shadow-[1px_1px_0px_#111111]"
                   >
                     <Send className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>Send via WhatsApp</span>
+                    <span>Share on WhatsApp</span>
                   </span>
                 )}
               </div>
@@ -370,7 +375,7 @@ export function NoticeSlip({
                 className="no-print brutal-btn-sm mt-3 inline-flex w-full items-center justify-center gap-1.5 bg-[#111111] px-3 py-2 font-mono text-[11px] font-bold uppercase text-[#FFFDF8] hover:bg-[#FF4F00]"
               >
                 <Printer className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Print Circular</span>
+                <span>Print Notice</span>
               </button>
             </div>
           )}
@@ -416,7 +421,7 @@ export function NoticeSlip({
                   className="brutal-btn-sm inline-flex flex-1 items-center justify-center gap-1.5 bg-[#1D4ED8] px-3 py-2 font-mono text-[11px] font-bold uppercase text-[#FFFDF8] hover:bg-[#1E40AF]"
                 >
                   <Download className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Download Audit</span>
+                  <span>Download Record</span>
                 </button>
               </div>
             </div>

@@ -25,6 +25,48 @@ interface AuditPillProps {
   pulseOnFail?: boolean;
 }
 
+const FRIENDLY_GUIDE_ITEMS: Record<
+  string,
+  { requirement: string; howToTest: string; expectedOutcome: string }
+> = {
+  "01": {
+    requirement: "Automatic Teacher Substitute",
+    howToTest: 'Click "Patil sir out after 11"',
+    expectedOutcome:
+      "SY-B DSA switches from Patil to Joshi at 11-12 automatically with no clashes.",
+  },
+  "02": {
+    requirement: "Move Class When a Lab Fails",
+    howToTest: 'Click "Lab 2 PCs down"',
+    expectedOutcome:
+      "SY-A DBMS Lab moves to a free later lab slot (12-1 / Lab 1), never to a regular classroom.",
+  },
+  "03": {
+    requirement: "Update an Earlier Fix",
+    howToTest: 'After the first example, click "Joshi sir also out"',
+    expectedOutcome:
+      "SY-B DSA updates again from Joshi to Deshmukh while respecting all earlier changes.",
+  },
+  "04": {
+    requirement: "Flag Classes That Need Help",
+    howToTest: 'Click "All labs down"',
+    expectedOutcome:
+      "DBMS Lab is clearly marked as needing help with the reason why, and the status bar turns red.",
+  },
+  "05": {
+    requirement: "Ask Before Guessing",
+    howToTest: 'Click "Unclear request", then reply "Patil sir after 11"',
+    expectedOutcome:
+      "The timetable stays unchanged until you share the missing detail, then updates cleanly.",
+  },
+  "06": {
+    requirement: "Live Checks, Undo & Student Notice",
+    howToTest: 'Check the 5 status badges at the top, click "Undo", or copy the student notice.',
+    expectedOutcome:
+      "Every badge updates live; Undo reverses the last change; the notice lists every updated class.",
+  },
+};
+
 const SPLIT_FLAP_TITLE = ["CLASS", "RESCUE"] as const;
 
 function AuditPill({ ok, okLabel, failLabel, pulseOnFail = false }: AuditPillProps) {
@@ -79,10 +121,10 @@ export function HeaderBar({
 
   const parserLabel =
     parserMode === "gemini"
-      ? "PARSER: GEMINI AI"
+      ? "Smart AI"
       : parserMode === "local-fallback"
-        ? "PARSER: LOCAL ENGINE"
-        : "PARSER: READY";
+        ? "Backup Rules"
+        : "Ready";
 
   const parserBadgeClass =
     parserMode === "gemini"
@@ -140,67 +182,67 @@ export function HeaderBar({
                     initial={{ opacity: 0, x: -6 }}
                     animate={{ opacity: 1, x: 0 }}
                     transition={{ duration: 0.32, delay: 0.24, ease: "easeOut" }}
-                    className="font-mono text-xs font-bold uppercase tracking-[0.14em] text-[#111111]/80 sm:text-sm"
+                    className="font-mono text-xs font-bold normal-case tracking-wide text-[#111111]/80 sm:text-sm"
                   >
-                    {"//"} LIVE DISPATCH
+                    · Today&apos;s Schedule
                   </motion.span>
                 </h1>
               </div>
 
-              <span className="inline-flex items-center border-2 border-[#111111] bg-[#111111] px-2 py-0.5 font-mono text-[10px] font-bold uppercase text-[#B8F229] sm:text-[11px]">
+              <span className="inline-flex items-center border-2 border-[#111111] bg-[#111111] px-2 py-0.5 font-mono text-[10px] font-bold text-[#B8F229] sm:text-[11px]">
                 {activeDisruptionCount}{" "}
-                {activeDisruptionCount === 1 ? "DISRUPTION" : "DISRUPTIONS"}
+                {activeDisruptionCount === 1 ? "Change" : "Changes"}
               </span>
 
               <span
                 title={
                   parserMode === "local-fallback" && fallbackReason
-                    ? `Fallback reason: ${fallbackReason}`
+                    ? `Using backup rules: ${fallbackReason}`
                     : undefined
                 }
-                className={`inline-flex items-center border-2 border-[#111111] px-2 py-0.5 font-mono text-[10px] font-bold uppercase sm:text-[11px] ${parserBadgeClass}`}
+                className={`inline-flex items-center border-2 border-[#111111] px-2 py-0.5 font-mono text-[10px] font-bold sm:text-[11px] ${parserBadgeClass}`}
               >
                 {parserLabel}
               </span>
             </div>
 
-            {/* Right: Stress Test, How To Test, Undo Last, Reset Board */}
+            {/* Right: Backup Check, How to Use, Undo, Start Over */}
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 onClick={onOpenStressTest}
-                className="brutal-btn-sm inline-flex items-center gap-1.5 bg-[#B8F229] px-2.5 py-1.5 font-mono text-[11px] font-bold uppercase text-[#111111] hover:bg-[#FF4F00] hover:text-[#FFFDF8] sm:text-xs"
+                className="brutal-btn-sm inline-flex items-center gap-1.5 bg-[#B8F229] px-2.5 py-1.5 font-mono text-[11px] font-bold text-[#111111] hover:bg-[#FF4F00] hover:text-[#FFFDF8] sm:text-xs"
               >
                 <Zap className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>[⚡ STRESS TEST]</span>
+                <span>Backup Check</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => setRubricOpen(true)}
-                className="brutal-btn-sm inline-flex items-center gap-1.5 bg-[#FFFDF8] px-2.5 py-1.5 font-mono text-[11px] font-bold uppercase text-[#111111] hover:bg-[#DBEAFE] sm:text-xs"
+                className="brutal-btn-sm inline-flex items-center gap-1.5 bg-[#FFFDF8] px-2.5 py-1.5 font-mono text-[11px] font-bold text-[#111111] hover:bg-[#DBEAFE] sm:text-xs"
               >
                 <HelpCircle className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>[? HOW TO TEST]</span>
+                <span>How to Use</span>
               </button>
 
               <button
                 type="button"
                 onClick={onUndo}
                 disabled={!canUndo}
-                className="brutal-btn-sm inline-flex items-center gap-1.5 bg-[#FFFDF8] px-2.5 py-1.5 font-mono text-[11px] font-bold uppercase text-[#111111] hover:bg-[#FEF3C7] sm:text-xs"
+                className="brutal-btn-sm inline-flex items-center gap-1.5 bg-[#FFFDF8] px-2.5 py-1.5 font-mono text-[11px] font-bold text-[#111111] hover:bg-[#FEF3C7] sm:text-xs"
               >
                 <Undo2 className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Undo Last</span>
+                <span>Undo</span>
               </button>
 
               <button
                 type="button"
                 onClick={onReset}
-                className="brutal-btn-sm inline-flex items-center gap-1.5 bg-[#111111] px-2.5 py-1.5 font-mono text-[11px] font-bold uppercase text-[#FFFDF8] hover:bg-[#E11D48] sm:text-xs"
+                className="brutal-btn-sm inline-flex items-center gap-1.5 bg-[#111111] px-2.5 py-1.5 font-mono text-[11px] font-bold text-[#FFFDF8] hover:bg-[#E11D48] sm:text-xs"
               >
                 <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Reset Board</span>
+                <span>Start Over</span>
               </button>
             </div>
           </div>
@@ -209,40 +251,44 @@ export function HeaderBar({
         {/* Live Clash-Audit Strip */}
         <div className="border-t-2 border-[#111111] bg-[#F4F1EA]">
           <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-1.5 px-4 py-1.5 sm:gap-2 sm:px-6 sm:py-2">
-            <span className="mr-1 font-mono text-[10px] font-bold uppercase tracking-widest text-[#111111]/75">
-              LIVE AUDIT:
+            <span className="mr-1 font-mono text-[10px] font-bold tracking-wider text-[#111111]/75">
+              Status:
             </span>
 
             <AuditPill
               ok={checks.teacherClash}
-              okLabel="[✓ 0 TEACHER CLASHES]"
-              failLabel="[✕ TEACHER CLASH]"
+              okLabel="Teachers OK"
+              failLabel="Teacher Clash"
             />
             <AuditPill
               ok={checks.classClash}
-              okLabel="[✓ 0 CLASS CLASHES]"
-              failLabel="[✕ CLASS CLASH]"
+              okLabel="Classes OK"
+              failLabel="Class Clash"
             />
             <AuditPill
               ok={checks.roomClash}
-              okLabel="[✓ 0 ROOM CLASHES]"
-              failLabel="[✕ ROOM CLASH]"
+              okLabel="Rooms OK"
+              failLabel="Room Clash"
             />
             <AuditPill
               ok={checks.labConstraint}
-              okLabel="[✓ LAB RULES OK]"
-              failLabel="[✕ LAB RULE FAIL]"
+              okLabel="Labs OK"
+              failLabel="Lab Issue"
             />
             <AuditPill
               ok={unresolvedCount === 0}
-              okLabel="[✓ ALL RESOLVED]"
-              failLabel={`[✕ ${unresolvedCount} UNRESOLVED]`}
+              okLabel="All Fixed"
+              failLabel={
+                unresolvedCount === 1
+                  ? "Needs Help (1)"
+                  : `Needs Help (${unresolvedCount})`
+              }
               pulseOnFail
             />
 
             {!checks.availabilityConstraint && (
               <span className="inline-flex items-center border-2 border-[#111111] bg-[#E11D48] px-2.5 py-1 font-mono text-[11px] font-bold tracking-tight text-[#FFFDF8] shadow-[2px_2px_0px_#111111] animate-pulse">
-                [⚠ AVAILABILITY VIOLATED]
+                Availability Issue
               </span>
             )}
           </div>
@@ -276,19 +322,19 @@ export function HeaderBar({
               <div className="mb-4 flex items-start justify-between gap-4 border-b-2 border-[#111111] pb-3">
                 <div>
                   <p className="font-mono text-[11px] font-bold uppercase tracking-wider text-[#FF4F00]">
-                    20-SECOND JUDGE WALKTHROUGH
+                    Quick Walkthrough
                   </p>
                   <h2
                     id="rubric-modal-title"
-                    className="font-sans text-xl font-bold uppercase tracking-tight text-[#111111]"
+                    className="font-sans text-xl font-bold tracking-tight text-[#111111]"
                   >
-                    How To Test ClassRescue
+                    How to Use ClassRescue
                   </h2>
                 </div>
                 <button
                   type="button"
                   onClick={() => setRubricOpen(false)}
-                  aria-label="Close test guide"
+                  aria-label="Close guide"
                   className="brutal-btn-sm inline-flex h-8 w-8 shrink-0 items-center justify-center bg-[#FFFDF8] text-[#111111] hover:bg-[#FF4F00] hover:text-[#FFFDF8]"
                 >
                   <X className="h-4 w-4" aria-hidden="true" />
@@ -296,28 +342,31 @@ export function HeaderBar({
               </div>
 
               <div className="space-y-3">
-                {RUBRIC_ITEMS.map((item) => (
-                  <div
-                    key={item.number}
-                    className="border-2 border-[#111111] bg-[#F4F1EA] p-3"
-                  >
-                    <div className="mb-1 flex items-center gap-2">
-                      <span className="inline-flex items-center border border-[#111111] bg-[#111111] px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#B8F229]">
-                        REQ {item.number}
-                      </span>
-                      <h3 className="font-sans text-sm font-bold text-[#111111]">
-                        {item.requirement}
-                      </h3>
+                {RUBRIC_ITEMS.map((item) => {
+                  const friendly = FRIENDLY_GUIDE_ITEMS[item.number] ?? item;
+                  return (
+                    <div
+                      key={item.number}
+                      className="border-2 border-[#111111] bg-[#F4F1EA] p-3"
+                    >
+                      <div className="mb-1 flex items-center gap-2">
+                        <span className="inline-flex items-center border border-[#111111] bg-[#111111] px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#B8F229]">
+                          STEP {item.number}
+                        </span>
+                        <h3 className="font-sans text-sm font-bold text-[#111111]">
+                          {friendly.requirement}
+                        </h3>
+                      </div>
+                      <p className="font-mono text-xs text-[#111111]">
+                        <span className="font-bold">Try:</span> {friendly.howToTest}
+                      </p>
+                      <p className="mt-1 font-sans text-xs text-[#111111]/80">
+                        <span className="font-bold text-[#111111]">Result:</span>{" "}
+                        {friendly.expectedOutcome}
+                      </p>
                     </div>
-                    <p className="font-mono text-xs text-[#111111]">
-                      <span className="font-bold">Test:</span> {item.howToTest}
-                    </p>
-                    <p className="mt-1 font-sans text-xs text-[#111111]/80">
-                      <span className="font-bold text-[#111111]">Verify:</span>{" "}
-                      {item.expectedOutcome}
-                    </p>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
 
               <div className="mt-5 flex justify-end border-t-2 border-[#111111] pt-3">
