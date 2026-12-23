@@ -26,6 +26,7 @@ import {
   StressTestPanel,
   type StressTestBaseMode,
 } from "./StressTestPanel";
+import { QuickHighlightsModal } from "./QuickHighlightsModal";
 import {
   ALREADY_RECORDED_MESSAGE,
   areAllDisruptionsRecorded,
@@ -760,6 +761,8 @@ export function ClassRescueApp() {
           onClose={() => setStressTestOpen(false)}
           onLoadScenario={handleLoadStressScenario}
         />
+
+        <QuickHighlightsModal />
       </div>
     </MotionConfig>
   );
